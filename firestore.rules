@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pemilik toko: ganti dengan email Google Anda.
+    function isOwner() {
+      return request.auth != null && request.auth.token.email_verified
+        && request.auth.token.email == "EMAIL_PEMILIK@gmail.com";
+    }
+    // Staf: daftar email di dokumen config/users, field "emails" (array). Hanya pemilik yang bisa mengubahnya.
+    function isStaff() {
+      return request.auth != null && request.auth.token.email_verified
+        && request.auth.token.email in get(/databases/$(database)/documents/config/users).data.emails;
+    }
+    match /config/users {
+      allow read: if isOwner() || isStaff();
+      allow write: if isOwner();
+    }
+    match /{coll}/{id} {
+      allow read, write: if coll != "config" && (isOwner() || isStaff());
+    }
+  }
+}
