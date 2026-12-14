@@ -1,0 +1,16 @@
+{
+  "name": "sistem-gudang-pesanan",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "build": "esbuild src/fb-shim.js --bundle --minify --format=esm --target=es2020 --outfile=public/fb.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "esbuild": "0.25.12",
+    "firebase": "13.4.0"
+  },
+  "private": true
+}
