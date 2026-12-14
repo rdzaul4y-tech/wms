@@ -4,7 +4,7 @@ service cloud.firestore {
     // Pemilik toko: ganti dengan email Google Anda.
     function isOwner() {
       return request.auth != null && request.auth.token.email_verified
-        && request.auth.token.email == "EMAIL_PEMILIK@gmail.com";
+        && request.auth.token.email == "rdzaul4y@gmail.com";
     }
     // Staf: daftar email di dokumen config/users, field "emails" (array). Hanya pemilik yang bisa mengubahnya.
     function isStaff() {
