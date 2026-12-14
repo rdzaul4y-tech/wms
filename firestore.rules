@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Pemilik toko: ganti dengan email Google Anda.
+    // Pemilik toko.
     function isOwner() {
       return request.auth != null && request.auth.token.email_verified
         && request.auth.token.email == "rdzaul4y@gmail.com";
@@ -15,8 +15,10 @@ service cloud.firestore {
       allow read: if isOwner() || isStaff();
       allow write: if isOwner();
     }
+    // Semua akun Google yang login boleh melihat; hanya pemilik dan staf terdaftar yang boleh mengubah.
     match /{coll}/{id} {
-      allow read, write: if coll != "config" && (isOwner() || isStaff());
+      allow read: if coll != "config" && request.auth != null;
+      allow write: if coll != "config" && (isOwner() || isStaff());
     }
   }
 }
