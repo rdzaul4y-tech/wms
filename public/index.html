@@ -2943,7 +2943,7 @@ try {
       }).join("") + "</ul>" : '<div class="em">' + ic(tab === "laris" ? "trend" : "ok", 36) + (tab === "habis" ? "Tidak ada barang yang habis." : tab === "tipis" ? "Tidak ada barang di bawah batas minimum. Atur batas minimum di Master Barang." : "Belum ada penjualan " + per + ".") + "</div>") + "</div>";
 
     var act = '<div class="card hm-act"><div class="ch"><h3>' + ic("clock") + 'Aktivitas Terbaru</h3><a href="#" data-a="go" data-v="lap">Laporan</a></div>' + feed() + "</div>";
-    return '<div class="hm">' + head + quick + '<div class="hm-g2">' + health + flow + "</div>" + chart + '<div class="hm-g2 b">' + att + act + "</div></div>";
+    return '<div class="hm">' + head + quick + '<div class="hm-g2">' + health + flow + "</div>" + chart + wlCards() + '<div class="hm-g2 b">' + att + act + "</div></div>";
   }
   PAGES.dash = pHome;
   ACT.hmR = function (v) { ST.dR = +v; render(); };
