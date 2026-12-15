@@ -117,6 +117,18 @@ h3 .ic{color:var(--pri)}
 .two{display:grid;grid-template-columns:minmax(320px,5fr) minmax(0,7fr);gap:18px;align-items:start}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .g-dash{display:grid;grid-template-columns:2fr 1fr;gap:18px}
+.g2wl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:18px}
+@media (max-width:900px){.g2wl{grid-template-columns:minmax(0,1fr)}}
+.wl .ch{flex-wrap:wrap;gap:4px 12px}.wl .ch .hint{margin:0;font-size:.74rem}
+.wl-l{list-style:none;margin:0;padding:0}
+.wl-l li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.wl-l li:last-child{border-bottom:0}
+.wl-n{min-width:0;display:flex;flex-direction:column;gap:2px}
+.wl-n a{color:var(--fg);font-weight:600;font-size:.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wl-n small{color:var(--mut);font-size:.74rem}
+.wl-d{flex:none;font-weight:800;font-variant-numeric:tabular-nums;font-size:.86rem;display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}
+.wl-d i{font-style:normal;font-weight:600;font-size:.7rem;opacity:.85}
+.wl-d.up{color:var(--grn)}.wl-d.dn{color:var(--red)}
 .g3c{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
 /* ---------- buttons ---------- */
 button{font:inherit}
@@ -1475,9 +1487,46 @@ try {
       '<div class="flows">' + flow("f1", "STOK MASUK", "+", s.masuk, "Penerimaan vendor &amp; retur penjualan", "masuk", "Input stok masuk") + flow("f2", "KELUAR PENJUALAN", "−", jual, "Shopee &amp; TikTok Shop (dari resi/order)", "olah", "Olah order &amp; resi") + flow("f3", "KELUAR NON-PENJUALAN", "−", s.nonjual, "Sample, tester, internal &amp; promosi", "non", "Catat non-penjualan") + "</div>" +
       '<div class="g-dash"><div class="card"><div class="ch"><h3>' + ic("chart") + 'Pergerakan Stok 14 Hari Terakhir</h3><div class="legend"><span><i class="dot" style="background:var(--grn)"></i>Masuk</span><span><i class="dot" style="background:var(--pri)"></i>Keluar</span></div></div>' + barChart(series) + "</div>" +
       '<div class="card"><h3>' + ic("cart") + "Keluar per Platform</h3>" + donut([{ n: "Shopee", v: s.shopee, c: "var(--shopee)" }, { n: "TikTok Shop", v: s.tiktok, c: "var(--tiktok)" }, { n: "Non-Penjualan", v: s.nonjual, c: "var(--vio)" }]) + "</div></div>" +
-      '<div class="g3c"><div class="card"><h3>' + ic("trend") + "Produk Terlaris</h3>" + (tl.length ? tl.map(function (x) { return '<div class="hb"><div class="lb"><span>' + esc(pName(x.pid)) + "</span><b>" + fmt(x.q) + '</b></div><div class="track"><i style="width:' + Math.max(3, x.q / tmax * 100) + '%"></i></div></div>'; }).join("") : '<p class="hint">Belum ada penjualan pada periode ini.</p>') + "</div>" +
+      wlCards() + '<div class="g3c"><div class="card"><h3>' + ic("trend") + "Produk Terlaris</h3>" + (tl.length ? tl.map(function (x) { return '<div class="hb"><div class="lb"><span>' + esc(pName(x.pid)) + "</span><b>" + fmt(x.q) + '</b></div><div class="track"><i style="width:' + Math.max(3, x.q / tmax * 100) + '%"></i></div></div>'; }).join("") : '<p class="hint">Belum ada penjualan pada periode ini.</p>') + "</div>" +
       '<div class="card"><div class="ch"><h3>' + ic("alert") + "Perlu Restock</h3>" + (lows.length ? '<a href="#" data-a="fil2" data-v="low">Semua</a>' : "") + "</div>" + (lows.length ? '<ul class="lowl">' + lows.map(function (p) { var q = b[p.id] || 0; return '<li><span><a href="#" data-a="kk" data-v="' + p.id + '" style="color:var(--fg);font-weight:600">' + esc(p.name) + "</a></span>" + '<span class="st ' + stat(q, p.min)[1] + '">' + fmt(q) + " / min " + fmt(p.min) + "</span></li>"; }).join("") + "</ul>" : '<p class="hint">Tidak ada barang di bawah batas minimum. Atur <b>Batas Minimum</b> di Master Barang agar sistem bisa mengingatkan Anda.</p>') + "</div>" +
       '<div class="card"><h3>' + ic("clock") + "Aktivitas Terbaru</h3>" + feed() + "</div></div>";
+  }
+
+  /* ---------- Winning & Losing produk: periode ini vs periode sebelumnya (lama hari sama) ---------- */
+  function wlRanges(k) {
+    var r = rng(k), t = today(), a = r[0], b = r[1] > t ? t : r[1];
+    var dd = function (x, n) { var y = new Date(x + "T00:00:00"); y.setDate(y.getDate() + n); return iso(y); };
+    var days = Math.round((new Date(b) - new Date(a)) / 864e5) + 1, pa, pb;
+    if (k === "month") { var d0 = new Date(a); var pm = new Date(d0.getFullYear(), d0.getMonth() - 1, 1); pa = iso(pm); var last = new Date(d0.getFullYear(), d0.getMonth(), 0).getDate(); pb = iso(new Date(pm.getFullYear(), pm.getMonth(), Math.min(+b.slice(8, 10), last))); }
+    else if (k === "year") { pa = (+a.slice(0, 4) - 1) + a.slice(4); pb = (+b.slice(0, 4) - 1) + b.slice(4); }
+    else if (k === "week") { pa = dd(a, -7); pb = dd(b, -7); }
+    else { pa = dd(a, -days); pb = dd(a, -1); }
+    return { a: a, b: b, pa: pa, pb: pb };
+  }
+  function wlCards() {
+    var R = wlRanges(ST.per), now = {}, prev = {}, SALE = { shopee: 1, tiktok: 1, kasir: 1 };
+    DB.trx.forEach(function (t) {
+      if (!(SALE[t.type] || t.pos) || t.qty >= 0) return;
+      if (t.date >= R.a && t.date <= R.b) now[t.pid] = (now[t.pid] || 0) - t.qty;
+      else if (t.date >= R.pa && t.date <= R.pb) prev[t.pid] = (prev[t.pid] || 0) - t.qty;
+    });
+    var ids = {}; Object.keys(now).concat(Object.keys(prev)).forEach(function (k) { ids[k] = 1; });
+    var all = Object.keys(ids).map(function (k) { var n = now[k] || 0, p = prev[k] || 0; return { pid: k, n: n, p: p, d: n - p }; });
+    var win = all.filter(function (x) { return x.d > 0; }).sort(function (x, y) { return y.d - x.d || y.n - x.n; }).slice(0, 5);
+    var lose = all.filter(function (x) { return x.d < 0; }).sort(function (x, y) { return x.d - y.d || x.n - y.n; }).slice(0, 5);
+    var per = function (a, b) { return fdate(a) + (a !== b ? " – " + fdate(b) : ""); };
+    var cmp = "dibanding " + per(R.pa, R.pb);
+    var row = function (x, up) {
+      var pct = x.p > 0 ? Math.round(x.d / x.p * 100) : null;
+      return '<li><div class="wl-n"><a href="#" data-a="kk" data-v="' + x.pid + '">' + esc(pName(x.pid)) + '</a><small>' + fmt(x.n) + " terjual · sebelumnya " + fmt(x.p) + "</small></div>" +
+        '<span class="wl-d ' + (up ? "up" : "dn") + '">' + (up ? "▲ +" : "▼ ") + fmt(x.d) + (pct != null ? "<i>" + (pct > 0 ? "+" : "") + pct + "%</i>" : '<i>baru</i>') + "</span></li>";
+    };
+    var card = function (title, icn, cls, list, up, empty) {
+      return '<div class="card wl ' + cls + '"><div class="ch"><h3>' + ic(icn) + title + '</h3><span class="hint">' + cmp + "</span></div>" +
+        (list.length ? '<ul class="wl-l">' + list.map(function (x) { return row(x, up); }).join("") + "</ul>" : '<p class="hint">' + empty + "</p>") + "</div>";
+    };
+    return '<div class="g2wl">' + card("Winning Produk", "trend", "win", win, true, "Belum ada produk yang penjualannya naik.") +
+      card("Losing Produk", "alert", "lose", lose, false, "Tidak ada produk yang penjualannya turun.") + "</div>";
   }
   function feed() {
     var g = [], seen = {};
