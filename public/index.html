@@ -729,7 +729,8 @@ body.nv2 .topbar .ibtn,body.nv2 #syn{flex:none}
 .fz-kpi div{padding:12px 14px;border-radius:14px;background:var(--surface2);border:1px solid var(--line)}
 .fz-kpi small{display:block;color:var(--mut);font-size:.76rem;font-weight:600}.fz-kpi b{font-size:1.5rem;font-variant-numeric:tabular-nums}.fz-kpi i{font-style:normal;font-size:.8rem;color:var(--mut);font-weight:600}
 .fz-kpi .g b{color:var(--grn)}.fz-kpi .r{border-color:color-mix(in srgb,var(--red) 40%,transparent);background:var(--red-soft)}.fz-kpi .r b{color:var(--red)}
-.fz-chips{margin:-2px 0 16px}.fz-chips .fz-n{font-size:.68rem;font-weight:800;padding:1px 6px;border-radius:99px;background:var(--grn-soft);color:var(--grn)}.fz-chips .fz-n.bad{background:var(--red-soft);color:var(--red)}
+.fz-chips{margin:-2px 0 16px;display:flex;flex-wrap:nowrap!important;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+.fz-chips>button{flex:0 0 auto;white-space:nowrap}.fz-chips .fz-n{font-size:.68rem;font-weight:800;padding:1px 6px;border-radius:99px;background:var(--grn-soft);color:var(--grn)}.fz-chips .fz-n.bad{background:var(--red-soft);color:var(--red)}
 .fz-map{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2)}.fz-map span{font-weight:600;font-size:.86rem}
 input.fz-in{width:96px;padding:6px 10px;text-align:right;font-variant-numeric:tabular-nums}
 .fz-tab tr.dn td:first-child{box-shadow:inset 3px 0 0 var(--red)}.fz-tab tr.up td:first-child{box-shadow:inset 3px 0 0 var(--amb)}.fz-tab tr.ok td:first-child{box-shadow:inset 3px 0 0 var(--grn)}
@@ -3142,7 +3143,7 @@ try {
     var chk = rows.filter(function (r) { return r.has; }), ok = chk.filter(function (r) { return r.diff === 0; }).length, bad = chk.length - ok, sel = chk.reduce(function (s, r) { return s + Math.abs(r.diff); }, 0);
     var show = rows.filter(function (r) { return flt === "diff" ? r.has && r.diff !== 0 : flt === "empty" ? !r.has : true; });
     if (flt === "diff") show.sort(function (a, b) { return Math.abs(b.diff) - Math.abs(a.diff); });
-    var chipD = dates.slice(-21).reverse().map(function (d) { var n = fzRows(d).filter(function (r) { return r.has && r.diff !== 0; }).length; return '<button class="' + (d === D ? "on" : "") + '" data-a="fzD" data-v="' + d + '">' + fdate(d) + (n ? ' <span class="fz-n bad">' + n + "</span>" : ' <span class="fz-n">✓</span>') + "</button>"; }).join("");
+    var chipD = dates.slice().reverse().map(function (d) { var n = fzRows(d).filter(function (r) { return r.has && r.diff !== 0; }).length; return '<button class="' + (d === D ? "on" : "") + '" data-a="fzD" data-v="' + d + '">' + fdate(d) + (n ? ' <span class="fz-n bad">' + n + "</span>" : ' <span class="fz-n">✓</span>') + "</button>"; }).join("");
     var top = '<div class="card fz-top"><div class="fz-date"><label>Tanggal (stok pagi)<input type="date" id="fzdate" value="' + D + '" max="' + today() + '"></label><p class="hint">Stok pagi = sisa akhir hari sebelumnya, sebelum penjualan hari ini (kolom In gudang / Stock etalase).</p></div>' +
       '<div class="fz-kpi"><div><small>Barang dicek</small><b>' + chk.length + "<i>/" + rows.length + '</i></b></div><div class="g"><small>Cocok</small><b>' + ok + '</b></div><div class="' + (bad ? "r" : "") + '"><small>Selisih</small><b>' + bad + "</b></div><div><small>Total selisih</small><b>" + fmt(sel) + " <i>unit</i></b></div></div></div>";
     var seg = '<div class="seg">' + [["all", "Semua", rows.length], ["diff", "Selisih saja", bad], ["empty", "Belum ada data", rows.length - chk.length]].map(function (x) { return '<button class="' + (flt === x[0] ? "on" : "") + '" data-a="fzF" data-v="' + x[0] + '">' + x[1] + ' <span class="pill">' + x[2] + "</span></button>"; }).join("") + "</div>";
@@ -3153,6 +3154,7 @@ try {
         return '<tr class="' + dcls + '"><td><b>' + esc(r.p.name) + '</b></td><td class="n">' + nf(r.g) + '</td><td class="n">' + nf(r.e) + '</td><td class="n">' + (r.has ? fmt(r.tot) : "–") + '</td><td class="n">' + fmt(r.sys) + '</td><td class="n"><span class="fz-d ' + dcls + '">' + (r.diff == null ? "–" : r.diff === 0 ? "✓ Cocok" : (r.diff > 0 ? "+" : "−") + fmt(Math.abs(r.diff))) + "</span></td></tr>";
       }), flt === "diff" ? "Tidak ada selisih. Semua barang yang dicek cocok dengan sistem." : dates.length ? "Belum ada barang." : "Belum ada data. Import file Excel gudang &amp; etalase, atau isi di tab Buku Gudang / Buku Etalase.") + "</div>" +
       '<p class="hint" style="margin-top:10px">Selisih <b>+</b>: fisik lebih banyak dari sistem (mis. barang masuk belum dicatat). Selisih <b>−</b>: fisik lebih sedikit (mis. penjualan, sampel, atau retur belum dicatat). Antrian marketplace yang belum dipotong belum dihitung di stok sistem.</p></div>';
+    setTimeout(function () { var w = document.querySelector('.fz-chips'), on = w && w.querySelector('button.on'); if (w && on) w.scrollLeft = Math.max(0, on.offsetLeft - w.offsetLeft - 40); }, 0);
     return head + tabs + top + (dates.length ? '<div class="chips fz-chips">' + chipD + "</div>" : "") + miss + table;
   }
   PAGES.fisik = pFisik;
