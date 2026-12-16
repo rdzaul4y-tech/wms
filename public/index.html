@@ -3251,7 +3251,7 @@ try {
   function pFisik() {
     bk(); var tab = ST.fzt || "cmp", dates = fzDates(), D = ST.fzd || dates[dates.length - 1] || today();
     var head = hd("Cek Fisik Gudang &amp; Etalase", "Buku stok gudang dan etalase seperti Excel Anda, lalu dibandingkan dengan stok sistem. Angka di sini <b>tidak mengubah</b> stok sistem.",
-      '<label class="btn ghost" for="fzf" style="cursor:pointer">' + ic("up", 16) + "<span>Import Excel</span></label>" + '<input type="file" id="fzf" accept=".xlsx" multiple hidden>');
+      '<label class="btn ghost" for="fzf" style="cursor:pointer">' + ic("up", 16) + "<span>Import Excel</span></label>" + '<input type="file" id="fzf" accept=".xlsx" multiple hidden>' + btn("Tempel kiriman", "gdqOpen", null, "ghost", "up"));
     var tabs = '<div class="seg fz-tabs">' + [["cmp", "Perbandingan", "scale"], ["rek", "Penjualan vs Stok", "chart"], ["pw", "Pengawas", "scale"], ["g", "Buku Gudang", "box"], ["e", "Buku Etalase", "layers"]].map(function (x) { return '<button class="' + (tab === x[0] ? "on" : "") + '" data-a="fzT" data-v="' + x[0] + '">' + ic(x[2], 15) + x[1] + "</button>"; }).join("") + "</div>";
     var miss = FZ.miss.length ? '<div class="card"><h3>' + ic("link") + 'Nama dari Excel yang belum cocok <span class="pill">' + FZ.miss.length + '</span></h3><p class="hint">Pilih barang yang sesuai, lalu import ulang file-nya. Pilihan ini diingat untuk import berikutnya.</p>' +
       FZ.miss.map(function (nm, i) { return '<div class="fz-map"><span>' + esc(nm) + '</span><select data-fzmap="' + i + '"><option value="">Pilih barang…</option><option value="-">(abaikan)</option>' + DB.products.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + "</option>"; }).join("") + "</select></div>"; }).join("") + "</div>" : "";
@@ -3283,6 +3283,51 @@ try {
     return head + tabs + top + (dates.length ? '<div class="chips fz-chips">' + chipD + "</div>" : "") + miss + table;
   }
   PAGES.fisik = pFisik;
+  /* ---------- Tempel kiriman dari aplikasi "Gudang & Etalase" (catat barang keluar) ---------- */
+  function gdqParse(t) {
+    t = String(t || ""); var i = t.indexOf("GDQ1:"); if (i < 0) throw new Error("Kode kiriman tidak dikenali");
+    var o = JSON.parse(decodeURIComponent(escape(atob(t.slice(i + 5).replace(/[^A-Za-z0-9+\/=]/g, ""))))); if (!o || !o.rows || !o.rows.length) throw new Error("Kode kiriman kosong"); return o;
+  }
+  function gdqPlan(o) {
+    var plan = [], miss = {};
+    o.rows.forEach(function (r) {
+      var L = r[0], d = String(r[1]), nm = String(r[2]), f = r[3], v = Number(r[4]);
+      if (!/^\d{4}-\d\d-\d\d$/.test(d) || !isFinite(v) || v < 0) return;
+      if (!((L === "g" && f === "o") || (L === "e" && (f === "i" || f === "a")))) return;
+      var pid = fzPid(nm); if (pid === "-") return; if (!pid) { miss[nm] = 1; return; }
+      plan.push({ L: L, d: d, pid: pid, f: f, v: Math.round(v * 100) / 100 });
+    });
+    return { plan: plan, miss: Object.keys(miss) };
+  }
+  function gdqApply(plan) {
+    var B = bk();
+    plan.forEach(function (x) {
+      var day = B[x.L][x.d] || (B[x.L][x.d] = {}), c = day[x.pid] || (day[x.pid] = {}); c[x.f] = x.v;
+      if (x.L === "e" && DB.bukuOrder.e.length && DB.bukuOrder.e.indexOf(x.pid) < 0) DB.bukuOrder.e.push(x.pid);
+    });
+    bkTouch(); save(); render();
+  }
+  ACT.gdqOpen = function () {
+    if ($("gdqov")) return;
+    var o = document.createElement("div"); o.className = "ov"; o.id = "gdqov";
+    o.innerHTML = '<div class="box sm"><div class="mh"><div><h2>Tempel kiriman</h2><p>Dari aplikasi Gudang &amp; Etalase (tombol Kirim ke Sistem Gudang)</p></div><button class="btn ghost icon" id="gdqx" aria-label="Tutup">' + ic("x", 16) + "</button></div>" +
+      '<label>Kode kiriman<textarea id="gdqt" rows="5" placeholder="Tempel kode yang diawali GDQ1: di sini"></textarea></label><div id="gdqp" class="hint" style="margin:8px 0"></div>' +
+      '<div class="mf"><button class="btn ghost" id="gdqc">Batal</button><button class="btn grad" id="gdqa" disabled>' + ic("save", 16) + "<span>Masukkan ke buku</span></button></div></div>";
+    document.body.appendChild(o);
+    var PL = null, close = function () { o.remove(); }; $("gdqx").onclick = $("gdqc").onclick = close;
+    $("gdqt").oninput = function () {
+      var p = $("gdqp"); PL = null; $("gdqa").disabled = true; p.textContent = "";
+      if (!this.value.trim()) return;
+      try {
+        var r = gdqPlan(gdqParse(this.value)), g = r.plan.filter(function (x) { return x.L === "g"; }).length, ds = {};
+        r.plan.forEach(function (x) { ds[x.d] = 1; });
+        p.textContent = r.plan.length + " angka siap masuk (" + g + " Out gudang, " + (r.plan.length - g) + " etalase) untuk " + Object.keys(ds).length + " tanggal. Angka lama di sel yang sama akan diganti." + (r.miss.length ? " Tidak cocok dengan Master Barang, dilewati: " + r.miss.join(", ") + "." : "");
+        if (r.plan.length) { PL = r.plan; $("gdqa").disabled = false; }
+      } catch (e) { p.textContent = "Kode tidak bisa dibaca: " + (e.message || "format salah"); }
+    };
+    $("gdqa").onclick = function () { if (!PL) return; gdqApply(PL); close(); toast(PL.length + " angka dimasukkan ke Buku Gudang & Etalase", "ok"); };
+  };
+
   /* ================= Cek Fisik: Penjualan vs Stok per periode ================= */
   function rkRange() {
     if (!ST.rk1) ST.rk1 = "2026-11-03" <= today() ? "2026-11-03" : addDay(today(), -1);
