@@ -3484,6 +3484,80 @@ try {
   document.addEventListener("change", function (e) { if (e.target.id === "rk1" || e.target.id === "rk2") { ST[e.target.id] = e.target.value; render(); } });
   (function () { var c = document.createElement("style"); c.textContent = ".rk-bm{background:rgba(245,158,11,.16);color:#d97706;font-weight:700}.rk-dates{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.rk-dates label{flex:1 1 150px;margin:0}.rk-dates .hint{flex:1 1 100%}.rd{color:#dc2626}"; document.head.appendChild(c); })();
   (function () { for (var i = 0; i < NAV.length; i++) if (NAV[i][0] === "opname") { NAV.splice(i + 1, 0, ["fisik", "Cek Fisik", "scale"]); NAVP.splice(NAVP.indexOf(NAV[i]) + 1, 0, NAV[i + 1]); break; } })();
+  /* ---------- Catat Keluar: catat barang keluar gudang + hitung etalase (langsung ke Buku Gudang & Etalase, satuan pcs) ---------- */
+  var CX = { m: "g", q: "", sel: null, dest: "Etalase", unit: "dus", qty: "", d: "" };
+  var CX_ISI = [["Date Crown Kurma Khalas (250g) dari UAE in Thermo Pack", 40], ["Date Crown Kurma Khenaizi (1kg) dari UAE in Box", 10], ["Date Crown Kurma Lulu (1kg) dari UAE in Box", 10], ["Kurma Akram Bam Mazafati 550g", 12], ["Kurma Akram Snack Pack isi 3 (1 dus/100pcs)", 100], ["Kurma Lulu Date Crown 250g", 20]];
+  function cxIsi(pid) { for (var i = 0; i < CX_ISI.length; i++) if (fzPid(CX_ISI[i][0]) === pid) return CX_ISI[i][1]; return 0; }
+  function cxR(n) { return Math.round(n * 100) / 100; }
+  function cxLog() { if (!DB.catat) DB.catat = { keluar: [] }; if (!DB.catat.keluar) DB.catat.keluar = []; return DB.catat.keluar; }
+  function cxOut(d, pid, pcs) { var B = bk(), day = B.g[d] || (B.g[d] = {}), c = day[pid] || (day[pid] = {}); c.o = Math.max(0, cxR((c.o || 0) + pcs)); if (!c.o) delete c.o; }
+  function cxCell(L, d, pid) { var B = bk(); return (B[L][d] && B[L][d][pid]) || {}; }
+  function cxPrev(d) { var B = bk(), l = Object.keys(B.e).filter(function (x) { return x < d && Object.keys(B.e[x]).some(function (p) { return B.e[x][p] && B.e[x][p].i != null; }); }).sort(); return l.length ? l[l.length - 1] : null; }
+  function cxList() { var q = nk(CX.q); return DB.products.filter(function (p) { return !q || nk(p.name).indexOf(q) >= 0; }); }
+  function cxEtList() { var o = (DB.bukuOrder && DB.bukuOrder.e) || [], q = nk(CX.q), l = (o.length ? o.map(pById).filter(Boolean) : DB.products); return l.filter(function (p) { return !q || nk(p.name).indexOf(q) >= 0; }); }
+  function pCatat() {
+    var d = today(), m = CX.m, h = hd("Catat Keluar", "Catat barang keluar gudang dan hitung etalase tiap pagi. Langsung masuk ke Cek Fisik (satuan pcs).");
+    var tabs = '<div class="seg" style="margin-bottom:12px"><button class="' + (m === "g" ? "on" : "") + '" data-a="cxM" data-v="g">' + ic("box", 16) + " Gudang</button><button class=\"" + (m === "e" ? "on" : "") + '" data-a="cxM" data-v="e">' + ic("layers", 16) + " Etalase</button></div>";
+    var srch = '<label class="srch" style="margin:0 0 12px">' + ic("search", 16) + '<input id="cxs" value="' + esc(CX.q) + '" placeholder="Cari barang..."></label>';
+    if (m === "g") {
+      var tot = {}; cxLog().forEach(function (e) { if (e.date === d) tot[e.pid] = (tot[e.pid] || 0) + e.pcs; });
+      var form = "";
+      if (CX.sel && pById(CX.sel)) {
+        var isi = cxIsi(CX.sel), u = isi ? CX.unit : "pcs", q = parseFloat(String(CX.qty).replace(",", ".")) || 0;
+        form = '<div class="card" style="border-color:var(--pri)"><h3>' + esc(pName(CX.sel)) + "</h3>" +
+          '<div class="chips" style="margin-bottom:10px">' + ["Etalase", "Order", "Lainnya"].map(function (x) { return '<button class="' + (CX.dest === x ? "on" : "") + '" data-a="cxDest" data-v="' + x + '">' + x + "</button>"; }).join("") + "</div>" +
+          '<div class="row"><label>Jumlah<input id="cxq" type="number" inputmode="decimal" min="0" step="any" value="' + esc(CX.qty) + '" placeholder="0"></label>' +
+          '<div><div class="hint" style="margin-bottom:6px">Satuan</div><div class="chips">' + (isi ? '<button class="' + (u === "dus" ? "on" : "") + '" data-a="cxUnit" data-v="dus">dus</button>' : "") + '<button class="' + (u === "pcs" ? "on" : "") + '" data-a="cxUnit" data-v="pcs">pcs</button></div></div></div>' +
+          '<p class="hint" id="cxp">' + (u === "dus" ? "= " + fmt(cxR(q * isi)) + " pcs (1 dus = " + isi + " pcs)" : isi ? "" : "Satuan pcs (barang ini belum punya aturan isi per dus)") + "</p>" +
+          '<div class="ra" style="display:flex;gap:8px;margin-top:8px">' + btn("Simpan", "cxSave", null, "grad", "save") + btn("Batal", "cxX", null, "ghost") + "</div></div>";
+      }
+      var list = '<div class="card"><h3>' + ic("box") + " Pilih barang</h3>" + cxList().map(function (p) { return '<button class="btn ghost" style="width:100%;justify-content:space-between;margin:0 0 6px;text-align:left" data-a="cxSel" data-v="' + esc(p.id) + '"><span>' + esc(p.name) + "</span>" + (tot[p.id] ? '<span class="pill">' + fmt(cxR(tot[p.id])) + " pcs hari ini</span>" : "") + "</button>"; }).join("") + "</div>";
+      var hist = cxLog().filter(function (e) { return e.date === d; }).sort(function (a, b) { return b.t - a.t; });
+      var log = '<div class="card"><h3>' + ic("clock") + " Catatan hari ini <span class=\"pill\">" + hist.length + "</span></h3>" + (hist.length ? hist.map(function (e) { return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)"><div><b>' + esc(pName(e.pid)) + '</b><div class="hint">' + e.dest + " · " + fmt(e.qty) + " " + e.unit + (e.unit === "dus" ? " = " + fmt(e.pcs) + " pcs" : "") + '</div></div><button class="ibtn" data-a="cxDel" data-v="' + e.id + '" aria-label="Hapus">' + ic("trash", 16) + "</button></div>"; }).join("") : '<p class="hint">Belum ada catatan hari ini.</p>') + "</div>";
+      return h + tabs + form + srch + list + log;
+    }
+    var D = CX.d || d, prev = cxPrev(D), items = cxEtList();
+    var bar = '<div class="card"><label>Tanggal hitung<input type="date" id="cxd" value="' + esc(D) + '"></label><p class="hint">' + (prev ? "Hari sebelumnya yang ada hitungan: " + fdate(prev) + ". Kolom Masuk dicatat di tanggal itu; Keluar = kemarin + masuk − hitungan hari ini." : "Belum ada hitungan sebelumnya, jadi kolom Masuk belum bisa dipakai.") + "</p></div>";
+    var rows = items.map(function (p, i) {
+      var t = cxCell("e", D, p.id), pv = prev ? cxCell("e", prev, p.id) : {}, k = (t.i != null && pv.i != null) ? cxR(pv.i + (pv.a || 0) - t.i) : null;
+      return '<div class="card" style="padding:10px 12px;margin-bottom:8px"><b>' + esc(p.name) + '</b><div class="hint">' + (pv.i != null ? "Kemarin: " + fmt(pv.i) + " pcs" : "Kemarin: -") + (k != null ? ' · <b style="color:var(--pri)">Keluar: ' + fmt(k) + " pcs</b>" : "") + '</div><div class="row" style="margin-top:6px">' +
+        '<label>Masuk (pcs)<input id="cxa' + i + '" type="number" inputmode="numeric" min="0" data-cx="a" data-v="' + esc(p.id) + '" value="' + (pv.a != null ? pv.a : "") + '"' + (prev ? "" : " disabled") + ' placeholder="0"></label>' +
+        '<label>Hitungan hari ini (pcs)<input id="cxi' + i + '" type="number" inputmode="numeric" min="0" data-cx="i" data-v="' + esc(p.id) + '" value="' + (t.i != null ? t.i : "") + '" placeholder="0"></label></div></div>';
+    }).join("");
+    return h + tabs + bar + srch + rows;
+  }
+  PAGES.catat = pCatat;
+  ACT.cxM = function (v) { CX.m = v; CX.sel = null; CX.q = ""; render(); };
+  ACT.cxSel = function (v) { CX.sel = v; CX.qty = ""; CX.unit = cxIsi(v) ? "dus" : "pcs"; render(); setTimeout(function () { var q = $("cxq"); if (q) q.focus(); }, 30); };
+  ACT.cxX = function () { CX.sel = null; CX.qty = ""; render(); };
+  ACT.cxDest = function (v) { CX.dest = v; render(); };
+  ACT.cxUnit = function (v) { CX.unit = v; render(); };
+  ACT.cxSave = function () {
+    var q = parseFloat(String(CX.qty).replace(",", ".")) || 0; if (!CX.sel || q <= 0) { toast("Isi jumlah dulu", "err"); return; }
+    var isi = cxIsi(CX.sel), u = isi ? CX.unit : "pcs", pcs = cxR(u === "dus" ? q * isi : q), d = today();
+    cxLog().push({ id: nid("CK"), pid: CX.sel, qty: q, unit: u, pcs: pcs, dest: CX.dest, date: d, t: Date.now() });
+    cxOut(d, CX.sel, pcs); bkTouch(); var nm = pName(CX.sel); CX.sel = null; CX.qty = ""; render(); toast("Tercatat: " + nm + " " + fmt(pcs) + " pcs");
+  };
+  ACT.cxDel = function (id) {
+    var l = cxLog(), e = l.filter(function (x) { return x.id === id; })[0]; if (!e) return;
+    ask("Hapus catatan " + pName(e.pid) + " (" + fmt(e.pcs) + " pcs)? Angka Out di Buku Gudang ikut berkurang.", function () { DB.catat.keluar = l.filter(function (x) { return x.id !== id; }); cxOut(e.date, e.pid, -e.pcs); bkTouch(); render(); toast("Catatan dihapus"); });
+  };
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (t.id === "cxq") { CX.qty = t.value; var p = $("cxp"), isi = cxIsi(CX.sel); if (p && isi && CX.unit === "dus") p.textContent = "= " + fmt(cxR((parseFloat(String(t.value).replace(",", ".")) || 0) * isi)) + " pcs (1 dus = " + isi + " pcs)"; }
+    else if (t.id === "cxs") { CX.q = t.value; render(); }
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t.id === "cxd") { CX.d = t.value || ""; render(); return; }
+    if (!t.dataset.cx || ST.page !== "catat") return;
+    var D = CX.d || today(), pid = t.dataset.v, f = t.dataset.cx, B = bk(), L = f === "a" ? cxPrev(D) : D; if (!L) return;
+    var day = B.e[L] || (B.e[L] = {}), c = day[pid] || (day[pid] = {}), v = t.value === "" ? null : Math.max(0, Math.round(parseFloat(t.value) || 0));
+    if (v == null) delete c[f]; else c[f] = v;
+    if (DB.bukuOrder.e.length && DB.bukuOrder.e.indexOf(pid) < 0) DB.bukuOrder.e.push(pid);
+    bkTouch(); render();
+  });
+  (function () { for (var i = 0; i < NAV.length; i++) if (NAV[i][0] === "fisik") { NAV.splice(i + 1, 0, ["catat", "Catat Keluar", "out"]); NAVP.splice(0, NAVP.length); NAV.forEach(function (n) { if (n.length > 1) NAVP.push(n); }); break; } })();
   ND.fisik = ["Buku gudang & etalase vs sistem", "--amb"];
   /* ================= Non-Penjualan: tempel daftar sampel dari Excel ================= */
   var TP = { rows: null, txt: "", kind: "keluar" };
