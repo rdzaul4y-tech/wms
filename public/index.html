@@ -592,6 +592,7 @@ input.ks-pr{width:112px;padding:6px 10px}
 @media (max-width:520px){.ks-in{flex-wrap:wrap}.ks-in .srch{flex:1 1 100%}.ks-in .btn{flex:1}#syn{font-size:0;gap:0;padding:0 15px}.ks-tot b{font-size:1.6rem}}
 @media print{body>*:not(#rcp){display:none!important}#rcp{position:static!important;background:#fff!important;backdrop-filter:none!important;padding:0!important;display:block!important;animation:none!important}#rcp .box{border:0!important;box-shadow:none!important;background:#fff!important;max-width:none;padding:0;animation:none!important}#rcp .mh,#rcp .mf{display:none!important}#rcp pre{color:#000!important;background:#fff!important;border:0!important}}
 /* ---------- Navigasi baru: bar atas + tab bawah ---------- */
+.tnav,.tb-brand,.tb-sp,#tabbar,#sheet{display:none!important}
 body.nv2 aside,body.nv2 .scrim,body.nv2 .burger{display:none!important}
 body.nv2 .app{display:block}
 body.nv2 .topbar{gap:10px;padding:12px 24px;border-bottom:1px solid var(--line2)}
@@ -2884,7 +2885,7 @@ try {
 
   (function () {
     var tb = document.querySelector(".topbar"); if (!tb) return;
-    document.body.classList.add("nv2");
+    /* navigasi hanya sidebar: bar atas & tab bawah disembunyikan lewat CSS */
     var br = document.createElement("button"); br.className = "tb-brand"; br.setAttribute("data-a", "go"); br.setAttribute("data-v", "dash"); br.setAttribute("aria-label", "Ke Dashboard");
     br.innerHTML = '<span class="lg">' + ic("wh", 20) + "</span><span class=\"tb-nm\"><small>SISTEM GUDANG</small><b>Gudang Terpadu</b></span>";
     var nv = document.createElement("div"); nv.id = "tnav"; nv.className = "tnav"; nv.setAttribute("role", "navigation"); nv.setAttribute("aria-label", "Menu utama");
@@ -3252,9 +3253,10 @@ try {
     bk(); var tab = ST.fzt || "cmp", dates = fzDates(), D = ST.fzd || dates[dates.length - 1] || today();
     var head = hd("Cek Fisik Gudang &amp; Etalase", "Buku stok gudang dan etalase seperti Excel Anda, lalu dibandingkan dengan stok sistem. Angka di sini <b>tidak mengubah</b> stok sistem.",
       '<label class="btn ghost" for="fzf" style="cursor:pointer">' + ic("up", 16) + "<span>Import Excel</span></label>" + '<input type="file" id="fzf" accept=".xlsx" multiple hidden>' + btn("Tempel kiriman", "gdqOpen", null, "ghost", "up"));
-    var tabs = '<div class="seg fz-tabs">' + [["cmp", "Perbandingan", "scale"], ["rek", "Penjualan vs Stok", "chart"], ["pw", "Pengawas", "scale"], ["g", "Buku Gudang", "box"], ["e", "Buku Etalase", "layers"]].map(function (x) { return '<button class="' + (tab === x[0] ? "on" : "") + '" data-a="fzT" data-v="' + x[0] + '">' + ic(x[2], 15) + x[1] + "</button>"; }).join("") + "</div>";
+    var tabs = '<div class="seg fz-tabs">' + [["cx", "Catat Keluar", "out"], ["cmp", "Perbandingan", "scale"], ["rek", "Penjualan vs Stok", "chart"], ["pw", "Pengawas", "scale"], ["g", "Buku Gudang", "box"], ["e", "Buku Etalase", "layers"]].map(function (x) { return '<button class="' + (tab === x[0] ? "on" : "") + '" data-a="fzT" data-v="' + x[0] + '">' + ic(x[2], 15) + x[1] + "</button>"; }).join("") + "</div>";
     var miss = FZ.miss.length ? '<div class="card"><h3>' + ic("link") + 'Nama dari Excel yang belum cocok <span class="pill">' + FZ.miss.length + '</span></h3><p class="hint">Pilih barang yang sesuai, lalu import ulang file-nya. Pilihan ini diingat untuk import berikutnya.</p>' +
       FZ.miss.map(function (nm, i) { return '<div class="fz-map"><span>' + esc(nm) + '</span><select data-fzmap="' + i + '"><option value="">Pilih barang…</option><option value="-">(abaikan)</option>' + DB.products.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + "</option>"; }).join("") + "</select></div>"; }).join("") + "</div>" : "";
+    if (tab === "cx") return head + tabs + pCatat();
     if (tab === "rek") return head + tabs + miss + fzRekap();
     if (tab === "pw") return head + tabs + miss + pwPanel(false);
     if (tab !== "cmp") {
@@ -3496,7 +3498,7 @@ try {
   function cxList() { var q = nk(CX.q); return DB.products.filter(function (p) { return !q || nk(p.name).indexOf(q) >= 0; }); }
   function cxEtList() { var o = (DB.bukuOrder && DB.bukuOrder.e) || [], q = nk(CX.q), l = (o.length ? o.map(pById).filter(Boolean) : DB.products); return l.filter(function (p) { return !q || nk(p.name).indexOf(q) >= 0; }); }
   function pCatat() {
-    var d = today(), m = CX.m, h = hd("Catat Keluar", "Catat barang keluar gudang dan hitung etalase tiap pagi. Langsung masuk ke Cek Fisik (satuan pcs).");
+    var d = today(), m = CX.m, h = '<p class="hint" style="margin:0 0 12px">Catat barang keluar gudang dan hitung etalase tiap pagi. Langsung masuk ke Buku Gudang &amp; Buku Etalase (satuan pcs).</p>';
     var tabs = '<div class="seg" style="margin-bottom:12px"><button class="' + (m === "g" ? "on" : "") + '" data-a="cxM" data-v="g">' + ic("box", 16) + " Gudang</button><button class=\"" + (m === "e" ? "on" : "") + '" data-a="cxM" data-v="e">' + ic("layers", 16) + " Etalase</button></div>";
     var srch = '<label class="srch" style="margin:0 0 12px">' + ic("search", 16) + '<input id="cxs" value="' + esc(CX.q) + '" placeholder="Cari barang..."></label>';
     if (m === "g") {
@@ -3526,7 +3528,6 @@ try {
     }).join("");
     return h + tabs + bar + srch + rows;
   }
-  PAGES.catat = pCatat;
   ACT.cxM = function (v) { CX.m = v; CX.sel = null; CX.q = ""; render(); };
   ACT.cxSel = function (v) { CX.sel = v; CX.qty = ""; CX.unit = cxIsi(v) ? "dus" : "pcs"; render(); setTimeout(function () { var q = $("cxq"); if (q) q.focus(); }, 30); };
   ACT.cxX = function () { CX.sel = null; CX.qty = ""; render(); };
@@ -3550,14 +3551,13 @@ try {
   document.addEventListener("change", function (e) {
     var t = e.target;
     if (t.id === "cxd") { CX.d = t.value || ""; render(); return; }
-    if (!t.dataset.cx || ST.page !== "catat") return;
+    if (!t.dataset.cx || ST.page !== "fisik" || ST.fzt !== "cx") return;
     var D = CX.d || today(), pid = t.dataset.v, f = t.dataset.cx, B = bk(), L = f === "a" ? cxPrev(D) : D; if (!L) return;
     var day = B.e[L] || (B.e[L] = {}), c = day[pid] || (day[pid] = {}), v = t.value === "" ? null : Math.max(0, Math.round(parseFloat(t.value) || 0));
     if (v == null) delete c[f]; else c[f] = v;
     if (DB.bukuOrder.e.length && DB.bukuOrder.e.indexOf(pid) < 0) DB.bukuOrder.e.push(pid);
     bkTouch(); render();
   });
-  (function () { for (var i = 0; i < NAV.length; i++) if (NAV[i][0] === "fisik") { NAV.splice(i + 1, 0, ["catat", "Catat Keluar", "out"]); NAVP.splice(0, NAVP.length); NAV.forEach(function (n) { if (n.length > 1) NAVP.push(n); }); break; } })();
   ND.fisik = ["Buku gudang & etalase vs sistem", "--amb"];
   /* ================= Non-Penjualan: tempel daftar sampel dari Excel ================= */
   var TP = { rows: null, txt: "", kind: "keluar" };
