@@ -3535,6 +3535,12 @@ try {
     cxLog().forEach(function (e) { if (e.pid !== pid || e.dest !== "Etalase" || e.date < prev || e.date > D) return; if (e.date === prev && e.t <= t0) return; pcs += e.pcs; });
     return cxR(pcs);
   }
+  function cxAddE(pid, T, pcs) {
+    var B = bk(), has = function (d) { return B.e[d] && Object.keys(B.e[d]).some(function (p) { return B.e[d][p] && B.e[d][p].i != null; }); }, L = has(T) ? T : cxPrev(T);
+    if (!L) return;
+    var day = B.e[L] || (B.e[L] = {}), c = day[pid] || (day[pid] = {}), base = c.a != null ? c.a : cxMasuk(pid, L, T);
+    c.a = Math.max(0, cxR(base + pcs));
+  }
   function cxQ(o) { var p = []; if (o.dus) p.push(fmt(cxR(o.dus)) + " dus"); if (o.pcs) p.push(fmt(cxR(o.pcs)) + " pcs"); return p.join(" + "); }
   function cxPv() { var isi = cxIsi(CX.sel), q = parseFloat(String(CX.qty).replace(",", ".")) || 0; return CX.unit === "dus" && isi ? "= " + fmt(cxR(q * isi)) + " pcs  (1 dus = " + isi + " pcs)" : ""; }
   function cxToday() { var d = today(); return cxLog().filter(function (e) { return e.date === d; }).sort(function (a, b) { return b.t - a.t; }); }
@@ -3607,12 +3613,13 @@ try {
   ACT.cxSave = function (dest) {
     var q = parseFloat(String(CX.qty).replace(",", ".")) || 0; if (!CX.sel || q <= 0) { toast("Isi jumlah dulu", "err"); return; }
     var isi = cxIsi(CX.sel), u = isi ? CX.unit : "pcs", pcs = cxR(u === "dus" ? q * isi : q), d = today();
+    if (dest === "Etalase") cxAddE(CX.sel, d, pcs);
     cxLog().push({ id: nid("CK"), pid: CX.sel, qty: q, unit: u, pcs: pcs, dest: dest, date: d, t: Date.now(), note: String(CX.note || "").trim() });
     cxOut(d, CX.sel, pcs); bkTouch(); var nm = pName(CX.sel); CX.sel = null; CX.note = ""; render(); toast("Tercatat: " + fmt(q) + " " + u + " → " + dest);
   };
   ACT.cxDel = function (id) {
     var l = cxLog(), e = l.filter(function (x) { return x.id === id; })[0]; if (!e) return;
-    ask("Hapus catatan " + pName(e.pid) + " (" + fmt(e.pcs) + " pcs)? Angka Out di Buku Gudang ikut berkurang.", function () { DB.catat.keluar = l.filter(function (x) { return x.id !== id; }); cxOut(e.date, e.pid, -e.pcs); bkTouch(); render(); toast("Catatan dihapus"); });
+    ask("Hapus catatan " + pName(e.pid) + " (" + fmt(e.pcs) + " pcs)? Angka Out di Buku Gudang ikut berkurang.", function () { if (e.dest === "Etalase") cxAddE(e.pid, e.date, -e.pcs); DB.catat.keluar = l.filter(function (x) { return x.id !== id; }); cxOut(e.date, e.pid, -e.pcs); bkTouch(); render(); toast("Catatan dihapus"); });
   };
   document.addEventListener("input", function (e) {
     var t = e.target;
