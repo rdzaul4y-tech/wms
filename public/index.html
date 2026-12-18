@@ -3571,7 +3571,7 @@ try {
             (prev ? '<label>Masuk dari gudang (+pcs)<input id="cxa' + i + '" type="number" inputmode="numeric" min="0" data-cx="a" data-v="' + esc(p.id) + '" value="' + ma + '"></label>' : "") +
             '<label>HITUNG HARI INI (pcs)<input id="cxi' + i + '" type="number" inputmode="numeric" min="0" data-cx="i" data-v="' + esc(p.id) + '" value="' + (c.i != null ? c.i : "") + '" placeholder="ketik"></label></div>' +
             '<div class="cx-p"><div><small>HARI INI</small><b class="k">' + (c.i != null ? fmt(c.i) + " pcs" : "–") + "</b></div><div><small>KELUAR</small><b" + (k != null && k < 0 ? ' class="bad"' : "") + ">" + (k != null ? fmt(k) + " pcs" + (k < 0 ? " (minus, cek lagi)" : "") : (prev ? "–" : "patokan awal")) + "</b></div></div></div>";
-        }).join("") + '<button class="cx-btn" data-a="cxCold">' + (CX.cold ? "Sembunyikan Cold Storage" : "⚙ Tampilkan Cold Storage") + "</button>";
+        }).join("") + '<button class="cx-btn" data-a="cxDone" style="background:linear-gradient(135deg,#6d28d9,#8b5cf6);color:#fff;font-weight:800">✓ Selesai, simpan hitungan</button><button class="cx-btn" data-a="cxCold">' + (CX.cold ? "Sembunyikan Cold Storage" : "⚙ Tampilkan Cold Storage") + "</button>";
     } else {
       var Bd2 = bk().e[D] || {}, prv = cxPrev(D), rows = CX_ECAT.map(function (n) { return fzPid(n); }).filter(function (pid, i, a) { return pid && pid !== "-" && a.indexOf(pid) === i && Bd2[pid] && Bd2[pid].i != null; });
       body = rows.length ? '<div class="cx-lab" style="margin-top:0">HASIL HITUNGAN ' + fdate(D).toUpperCase() + "</div>" + rows.map(function (pid) {
@@ -3604,6 +3604,11 @@ try {
   ACT.cxM = function (v) { CX.m = v; CX.t = "c"; CX.sel = null; CX.q = ""; CX.more = 0; render(); };
   ACT.cxT = function (v) { CX.t = v; CX.sel = null; CX.q = ""; render(); };
   ACT.cxCold = function () { CX.cold = !CX.cold; render(); };
+  ACT.cxDone = function () {
+    var D = CX.d || today(), Bd = bk().e[D] || {}, n = Object.keys(Bd).filter(function (k) { return Bd[k] && Bd[k].i != null; }).length;
+    if (!n) { toast("Belum ada angka hitungan yang diketik", "err"); return; }
+    bkTouch(); CX.t = "d"; render(); window.scrollTo(0, 0); toast("Hitungan " + fdate(D) + " tersimpan: " + n + " barang");
+  };
   ACT.cxMore = function () { CX.more++; render(); };
   ACT.cxSel = function (v) { CX.sel = v; CX.qty = "1"; CX.note = ""; CX.unit = cxIsi(v) ? "dus" : "pcs"; render(); };
   ACT.cxX = function () { CX.sel = null; render(); };
