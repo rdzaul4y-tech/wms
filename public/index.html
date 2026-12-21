@@ -3505,7 +3505,7 @@ try {
       ".cx-ib,.cxw .cx-ib{flex:none;width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#ede4ff,#f9f5ff);display:grid;place-items:center;font-size:23px;box-shadow:inset 0 0 0 1px #e4d6fb;overflow:hidden}.cx-ib img{width:100%;height:100%;object-fit:cover;display:block}.cx-ib.big{width:64px;height:64px;font-size:30px;border-radius:18px}" +
       ".cxw .cx-sec{color:#6d28d9;background:#efe7ff;display:inline-block;padding:5px 13px;border-radius:99px;margin:18px 0 10px;font-size:12px;font-weight:800;letter-spacing:.05em}.cxw .cx-lab{font-size:13px;color:var(--mut);margin:0 0 8px}" +
       ".cxw .cx-c{background:#fff;border:1px solid #eadffc;border-left:5px solid #8b5cf6;border-radius:18px;box-shadow:0 4px 14px rgba(91,33,182,.08);padding:10px 12px;margin-bottom:8px}.cxw .cx-c>b{display:block;font-size:15px;margin-bottom:2px;overflow-wrap:anywhere}.cxw .cx-c .m{font-size:13px;color:var(--mut);margin-bottom:6px}.cxw .cx-2{display:flex;gap:8px}.cxw .cx-2 label{flex:1;font-size:12.5px;color:var(--mut)}.cxw .cx-2 input{display:block;width:100%;margin-top:3px;font-size:22px;font-weight:700;text-align:center;padding:10px 6px;border:1.5px solid #e4d9fb;border-radius:14px;background:#fff}" +
-      ".cxw .cx-p{display:flex;gap:8px;margin-top:10px}.cxw .cx-p>div{flex:1;border:1.5px dashed #cdb8f7;background:#faf6ff;border-radius:13px;padding:8px 10px}.cxw .cx-p small{display:block;font-size:11.5px;color:var(--mut);letter-spacing:.03em}.cxw .cx-p b{font-size:17px;color:#7c3aed}.cxw .cx-p b.bad{color:#dc2650}.cxw .cx-p .k{color:#241a3b}" +
+      ".cxw .cx-p{display:flex;gap:8px;margin-top:10px}.cxw .cx-p>div{flex:1;border:1.5px dashed #cdb8f7;background:#faf6ff;border-radius:13px;padding:8px 10px}.cxw .cx-p small{display:block;font-size:11.5px;color:var(--mut);letter-spacing:.03em}.cxw .cx-p b{font-size:17px;color:#7c3aed}.cxw .cx-p b.bad{color:#dc2650}.cxw .cx-p .k{color:#241a3b}.cxw .cx-jm{font-weight:800;color:#5b21b6;letter-spacing:0}" +
       ".cxw .cx-btn{width:100%;border:1.5px solid #dccffa;border-radius:16px;padding:14px;font-weight:800;font-size:16px;background:#fff;color:#5b21b6;margin:6px 0 12px;cursor:pointer}.cxw .cx-card{background:#fff;border:1px solid #eadffc;border-radius:18px;box-shadow:0 4px 14px rgba(91,33,182,.08);padding:12px 14px;margin-bottom:10px}.cxw .cx-tag{display:inline-block;padding:3px 12px;border-radius:99px;color:#fff;font-size:13px;font-weight:800;letter-spacing:.03em;margin-bottom:4px}.cxw .t1{background:linear-gradient(135deg,#6d28d9,#8b5cf6)}.cxw .t2{background:linear-gradient(135deg,#c026d3,#e879f9)}.cxw .t3{background:linear-gradient(135deg,#64748b,#94a3b8)}" +
       ".cxw .cx-rk{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:16px}.cxw .cx-rk b{white-space:nowrap}.cxw .cx-e{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #eadffc;border-radius:16px;box-shadow:0 3px 10px rgba(91,33,182,.07);padding:10px 10px 10px 14px;margin-bottom:8px}.cxw .cx-e .t{flex:1;min-width:0}.cxw .cx-e b{display:block;font-size:16px;overflow-wrap:anywhere}.cxw .cx-e small{color:var(--mut);font-size:13px}.cxw .cx-e .x{flex:none;border:1px solid #e6defa;background:#fff;border-radius:11px;min-width:56px;height:46px;font-size:15px;color:#dc2650;font-weight:700;cursor:pointer}.cxw .cx-em{text-align:center;color:var(--mut);padding:26px 10px;background:#fff;border:1.5px dashed #dccffa;border-radius:18px}" +
       ".cx-bg{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}.cx-sh{width:100%;max-width:560px;max-height:94vh;overflow:auto;background:#fff;color:#241a3b;border-radius:30px 30px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -12px 40px rgba(46,16,101,.25);font-size:17px;line-height:1.35}.cx-sh *{box-sizing:border-box}.cx-sh button,.cx-sh input{font-family:inherit;font-size:inherit;color:inherit}.cx-sh::before{content:'';display:block;width:46px;height:5px;border-radius:9px;background:#dccffa;margin:-4px auto 14px}.cx-sh h2{font-size:20px;font-weight:800;line-height:1.25;margin:0 0 12px;overflow-wrap:anywhere}" +
@@ -3543,6 +3543,7 @@ try {
   }
   function cxQ(o) { var p = []; if (o.dus) p.push(fmt(cxR(o.dus)) + " dus"); if (o.pcs) p.push(fmt(cxR(o.pcs)) + " pcs"); return p.join(" + "); }
   function cxPv() { var isi = cxIsi(CX.sel), q = parseFloat(String(CX.qty).replace(",", ".")) || 0; return CX.unit === "dus" && isi ? "= " + fmt(cxR(q * isi)) + " pcs  (1 dus = " + isi + " pcs)" : ""; }
+  function cxJam(t) { if (!t) return ""; try { return new Date(t).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false }); } catch (x) { return ""; } }
   function cxToday() { var d = today(); return cxLog().filter(function (e) { return e.date === d; }).sort(function (a, b) { return b.t - a.t; }); }
   function pCatat() {
     var d = today(), m = CX.m, t = CX.t, hist = cxToday();
@@ -3560,7 +3561,7 @@ try {
         (all.length > shown.length ? '<button class="cx-btn" style="border:0;background:none;box-shadow:none;color:#7c3aed" data-a="cxMore">Tampilkan lebih banyak (' + (all.length - shown.length) + " lagi)</button>" : "");
     } else if (m === "g") {
       var rk = ""; ["Etalase", "Order", "Lainnya"].forEach(function (dn) { var g = {}, ks = []; hist.forEach(function (e) { if (e.dest !== dn) return; if (!g[e.pid]) { g[e.pid] = { dus: 0, pcs: 0 }; ks.push(e.pid); } g[e.pid][e.unit === "dus" ? "dus" : "pcs"] += e.qty; }); if (ks.length) rk += '<div class="cx-card"><span class="cx-tag t' + (dn === "Etalase" ? 1 : dn === "Order" ? 2 : 3) + '">' + dn.toUpperCase() + "</span>" + ks.map(function (k) { return '<div class="cx-rk"><span>' + esc(pName(k)) + "</span><b>" + cxQ(g[k]) + "</b></div>"; }).join("") + "</div>"; });
-      body = hist.length ? '<div class="cx-lab">REKAP HARI INI (sudah otomatis masuk Buku Gudang)</div>' + rk + '<div class="cx-lab" style="margin-top:14px">SATU PER SATU</div>' + hist.map(function (e) { return '<div class="cx-e">' + cxImg(e.pid, pName(e.pid)) + '<div class="t"><b>' + esc(pName(e.pid)) + '</b><small><span class="cx-tag t' + (e.dest === "Etalase" ? 1 : e.dest === "Order" ? 2 : 3) + '" style="padding:1px 8px;font-size:12px;margin:0">' + e.dest + "</span> " + fmt(e.qty) + " " + e.unit + (e.unit === "dus" ? " = " + fmt(e.pcs) + " pcs" : "") + (e.note ? " · " + esc(e.note) : "") + '</small></div><button class="x" data-a="cxDel" data-v="' + e.id + '">Hapus</button></div>'; }).join("") : '<div class="cx-em">Belum ada catatan hari ini.</div>';
+      body = hist.length ? '<div class="cx-lab">REKAP HARI INI (sudah otomatis masuk Buku Gudang)</div>' + rk + '<div class="cx-lab" style="margin-top:14px">SATU PER SATU</div>' + hist.map(function (e) { return '<div class="cx-e">' + cxImg(e.pid, pName(e.pid)) + '<div class="t"><b>' + esc(pName(e.pid)) + '</b><small>' + (e.t ? '<span class="cx-jm">🕒 ' + cxJam(e.t) + "</span> " : "") + '<span class="cx-tag t' + (e.dest === "Etalase" ? 1 : e.dest === "Order" ? 2 : 3) + '" style="padding:1px 8px;font-size:12px;margin:0">' + e.dest + "</span> " + fmt(e.qty) + " " + e.unit + (e.unit === "dus" ? " = " + fmt(e.pcs) + " pcs" : "") + (e.note ? " · " + esc(e.note) : "") + '</small></div><button class="x" data-a="cxDel" data-v="' + e.id + '">Hapus</button></div>'; }).join("") : '<div class="cx-em">Belum ada catatan hari ini.</div>';
     } else if (t === "c") {
       var prev = cxPrev(D), items = cxEtList(), lastSec = "";
       body = '<div class="cx-lab" style="margin-top:0">Hitung etalase tanggal <input type="date" id="cxd" value="' + esc(D) + '" style="border:1.5px solid #e4d9fb;border-radius:10px;padding:4px 8px;background:#fff"> Semua angka dalam pcs. Tersimpan otomatis setelah diketik.</div>' + srch +
@@ -3570,13 +3571,13 @@ try {
           return sh + '<div class="cx-c"><b>' + esc(p.name) + '</b><div class="m">' + (prev ? "Kemarin (" + fdate(prev) + "): " + (pv.i != null ? fmt(pv.i) + " pcs" : "-") : "Belum ada hitungan sebelumnya, hitungan ini jadi patokan.") + '</div><div class="cx-2">' +
             (prev ? '<label>Masuk dari gudang (+pcs)<input id="cxa' + i + '" type="number" inputmode="numeric" min="0" data-cx="a" data-v="' + esc(p.id) + '" value="' + ma + '"></label>' : "") +
             '<label>HITUNG HARI INI (pcs)<input id="cxi' + i + '" type="number" inputmode="numeric" min="0" data-cx="i" data-v="' + esc(p.id) + '" value="' + (c.i != null ? c.i : "") + '" placeholder="ketik"></label></div>' +
-            '<div class="cx-p"><div><small>HARI INI</small><b class="k">' + (c.i != null ? fmt(c.i) + " pcs" : "–") + "</b></div><div><small>KELUAR</small><b" + (k != null && k < 0 ? ' class="bad"' : "") + ">" + (k != null ? fmt(k) + " pcs" + (k < 0 ? " (minus, cek lagi)" : "") : (prev ? "–" : "patokan awal")) + "</b></div></div></div>";
+            '<div class="cx-p"><div><small>HARI INI' + (c.i != null && c.ti ? ' · <span class="cx-jm">🕒 ' + cxJam(c.ti) + "</span>" : "") + '</small><b class="k">' + (c.i != null ? fmt(c.i) + " pcs" : "–") + "</b></div><div><small>KELUAR</small><b" + (k != null && k < 0 ? ' class="bad"' : "") + ">" + (k != null ? fmt(k) + " pcs" + (k < 0 ? " (minus, cek lagi)" : "") : (prev ? "–" : "patokan awal")) + "</b></div></div></div>";
         }).join("") + '<button class="cx-btn" data-a="cxDone" style="background:linear-gradient(135deg,#6d28d9,#8b5cf6);color:#fff;font-weight:800">✓ Selesai, simpan hitungan</button><button class="cx-btn" data-a="cxCold">' + (CX.cold ? "Sembunyikan Cold Storage" : "⚙ Tampilkan Cold Storage") + "</button>";
     } else {
       var Bd2 = bk().e[D] || {}, prv = cxPrev(D), rows = CX_ECAT.map(function (n) { return fzPid(n); }).filter(function (pid, i, a) { return pid && pid !== "-" && a.indexOf(pid) === i && Bd2[pid] && Bd2[pid].i != null; });
       body = rows.length ? '<div class="cx-lab" style="margin-top:0">HASIL HITUNGAN ' + fdate(D).toUpperCase() + "</div>" + rows.map(function (pid) {
         var c = Bd2[pid], pv = prv ? cxCell("e", prv, pid) : {}, ma = pv.a != null ? pv.a : cxMasuk(pid, prv, D), k = (pv.i != null) ? cxR(pv.i + ma - c.i) : null;
-        return '<div class="cx-e">' + cxImg(pid, pName(pid)) + '<div class="t"><b>' + esc(pName(pid)) + "</b><small>Hitung " + fmt(c.i) + " pcs" + (k != null ? " · keluar " + fmt(k) + " pcs" : " · patokan awal") + "</small></div></div>";
+        return '<div class="cx-e">' + cxImg(pid, pName(pid)) + '<div class="t"><b>' + esc(pName(pid)) + "</b><small>" + (c.ti ? '<span class="cx-jm">🕒 ' + cxJam(c.ti) + "</span> " : "") + "Hitung " + fmt(c.i) + " pcs" + (k != null ? " · keluar " + fmt(k) + " pcs" : " · patokan awal") + "</small></div></div>";
       }).join("") : '<div class="cx-em">Belum ada hitungan untuk tanggal ini.</div>';
     }
     return '<div class="cxw">' + top + '<div class="cx-b">' + body + "</div></div>";
@@ -3607,7 +3608,7 @@ try {
   ACT.cxDone = function () {
     var D = CX.d || today(), Bd = bk().e[D] || {}, n = Object.keys(Bd).filter(function (k) { return Bd[k] && Bd[k].i != null; }).length;
     if (!n) { toast("Belum ada angka hitungan yang diketik", "err"); return; }
-    bkTouch(); CX.t = "d"; render(); window.scrollTo(0, 0); toast("Hitungan " + fdate(D) + " tersimpan: " + n + " barang");
+    bkTouch(); CX.t = "d"; render(); window.scrollTo(0, 0); toast("Hitungan " + fdate(D) + " tersimpan jam " + cxJam(Date.now()) + ": " + n + " barang");
   };
   ACT.cxMore = function () { CX.more++; render(); };
   ACT.cxSel = function (v) { CX.sel = v; CX.qty = "1"; CX.note = ""; CX.unit = cxIsi(v) ? "dus" : "pcs"; render(); };
@@ -3620,7 +3621,7 @@ try {
     var isi = cxIsi(CX.sel), u = isi ? CX.unit : "pcs", pcs = cxR(u === "dus" ? q * isi : q), d = today();
     if (dest === "Etalase") cxAddE(CX.sel, d, pcs);
     cxLog().push({ id: nid("CK"), pid: CX.sel, qty: q, unit: u, pcs: pcs, dest: dest, date: d, t: Date.now(), note: String(CX.note || "").trim() });
-    cxOut(d, CX.sel, pcs); bkTouch(); var nm = pName(CX.sel); CX.sel = null; CX.note = ""; render(); toast("Tercatat: " + fmt(q) + " " + u + " → " + dest);
+    cxOut(d, CX.sel, pcs); bkTouch(); var nm = pName(CX.sel); CX.sel = null; CX.note = ""; render(); toast("Tercatat jam " + cxJam(Date.now()) + ": " + fmt(q) + " " + u + " → " + dest);
   };
   ACT.cxDel = function (id) {
     var l = cxLog(), e = l.filter(function (x) { return x.id === id; })[0]; if (!e) return;
@@ -3645,6 +3646,7 @@ try {
     var D = CX.d || today(), pid = t.dataset.v, f = t.dataset.cx, B = bk(), L = f === "a" ? cxPrev(D) : D; if (!L) return;
     var day = B.e[L] || (B.e[L] = {}), c = day[pid] || (day[pid] = {}), v = t.value === "" ? null : Math.max(0, Math.round(parseFloat(t.value) || 0));
     if (v == null) delete c[f]; else c[f] = v;
+    if (f === "i") { if (v == null) delete c.ti; else c.ti = Date.now(); }
     if (f === "i") {
       if (!DB.catat) DB.catat = { keluar: [] }; if (!DB.catat.ct) DB.catat.ct = {}; if (!DB.catat.ct[D]) DB.catat.ct[D] = Date.now();
       var pv0 = cxPrev(D); if (pv0) { var pc = (B.e[pv0] || (B.e[pv0] = {}))[pid] || (B.e[pv0][pid] = {}); if (pc.a == null) { var am = cxMasuk(pid, pv0, D); if (am > 0) pc.a = am; } }
