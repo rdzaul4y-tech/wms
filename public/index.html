@@ -1691,14 +1691,33 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     }).join("") + btn("Tambah Baris", "radd", null, "soft sm", "plus") + '<div class="sumline" style="margin-top:12px"><span>' + ST.rows.filter(function (r) { return r.pid; }).length + " barang dipilih</span><span>Total qty <b>" + fmt(tot) + "</b></span></div>";
   }
 
+  /* ---------- Tujuan barang retur: add di Buku Gudang / Buku Etalase ikut terisi ---------- */
+  var RE_N = { g: "Gudang", e: "Etalase" };
+  function reAdd(L, d, pid, q) {
+    var B = bk(), day = B[L][d] || (B[L][d] = {}), c = day[pid] || (day[pid] = {}), n = Math.max(0, cxR((c.a || 0) + q));
+    if (n) c.a = n; else delete c.a; if (!Object.keys(c).length) delete day[pid]; if (!Object.keys(day).length) delete B[L][d];
+    if (L === "e" && q > 0 && DB.bukuOrder.e.length && DB.bukuOrder.e.indexOf(pid) < 0) DB.bukuOrder.e.push(pid);
+    FZ.memo = null; FZ.ver++;
+  }
+  // batalkan add yang lama (kalau ada), lalu isi add sesuai tujuan baru. t.kd = tanggal kolom buku yang diisi
+  function reTaruh(t, ke) {
+    if (t.ke && t.kd) reAdd(t.ke, t.kd, t.pid, -(t.kq || t.qty)); delete t.ke; delete t.kd; delete t.kq;
+    if (!RE_N[ke] || t.type !== "retur") return;
+    var d = t.date;
+    if (ke === "e") { // add etalase masuk ke hari hitungan terakhir pada/sebelum tanggal retur
+      var E = bk().e, ada = E[d] && Object.keys(E[d]).some(function (p) { return E[d][p] && E[d][p].i != null; }); if (!ada) d = cxPrev(d) || d;
+      var c = (E[d] || {})[t.pid]; if (!c || c.a == null) { var m = cxMasuk(t.pid, d, t.date); if (m > 0) reAdd("e", d, t.pid, m); }
+    }
+    t.ke = ke; t.kd = d; t.kq = t.qty; reAdd(ke, d, t.pid, t.qty);
+  }
   /* ---------- Halaman: Stok Masuk ---------- */
   function pMasuk() {
     var j2 = ST.f.jenis || "masuk", q = nk(ST.hs), h = DB.trx.filter(function (t) { return (t.type === "masuk" || t.type === "retur") && (!q || nk(pName(t.pid) + " " + (t.ref || "") + " " + (t.note || "")).indexOf(q) >= 0); }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
     return hd("Pencatatan Stok Masuk", "Penerimaan barang dari vendor, supplier, atau retur pesanan yang layak simpan.") +
       '<div class="two"><div class="card"><h3>' + ic("in") + 'Form Penerimaan Stok</h3><div class="seg" style="margin-bottom:16px"><button class="' + (j2 === "masuk" ? "on" : "") + '" data-a="jenis" data-v="masuk">Penerimaan Reguler</button><button class="' + (j2 === "retur" ? "on" : "") + '" data-a="jenis" data-v="retur">Retur Konsumen</button></div>' +
-      '<div class="row">' + fld("date", "Tanggal Diterima", "date", "", 1) + fld("ref", "No. Dokumen / PO", "text", "Opsional") + (j2 === "masuk" ? (ST.f.exp == null ? (ST.f.exp = "", "") : "") + fld("exp", "Tgl Kedaluwarsa (opsional)", "date") : "") + "</div><label>Daftar Barang Masuk</label>" + itemRows(false) + fld("note", "Catatan", "text", "Opsional, mis. nama supplier") + btn("Simpan Stok Masuk", "saveMasuk", null, "green", "save", ' style="width:100%"') + "</div>" +
+      '<div class="row">' + fld("date", "Tanggal Diterima", "date", "", 1) + fld("ref", "No. Dokumen / PO", "text", "Opsional") + (j2 === "masuk" ? (ST.f.exp == null ? (ST.f.exp = "", "") : "") + fld("exp", "Tgl Kedaluwarsa (opsional)", "date") : "") + "</div>" + (j2 === "retur" ? '<label>Barang retur ditaruh di mana?</label><div class="seg" style="margin-bottom:6px">' + [["g", "Gudang"], ["e", "Etalase"]].map(function (x) { return '<button class="' + (ST.f.ke === x[0] ? "on" : "") + '" data-a="reKe" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") + '</div><p class="hint" style="margin:0 0 14px">Untuk barang yang masih layak dijual. Stok sistem bertambah, dan kolom <b>add</b> di Buku Gudang atau Buku Etalase terisi otomatis.</p>' : "") + "<label>Daftar Barang Masuk</label>" + itemRows(false) + fld("note", "Catatan", "text", "Opsional, mis. nama supplier") + btn("Simpan Stok Masuk", "saveMasuk", null, "green", "save", ' style="width:100%"') + "</div>" +
       '<div class="card"><div class="ch"><h3 style="margin:0">' + ic("clock") + "Riwayat Stok Masuk <span class=\"pill\">" + h.length + '</span></h3><label class="srch" style="margin:0;max-width:260px">' + ic("search", 16) + '<input id="hq" data-hs="1" value="' + esc(ST.hs) + '" placeholder="Cari riwayat..."></label></div>' +
-      tb(["Tanggal", "Tipe", "Nama Barang", "Qty", "Ref / Catatan", ""], h.slice(0, 150).map(function (t) { return "<tr><td style=\"white-space:nowrap\"><a href=\"#\" data-a=\"editTD\" data-v=\"" + t.id + "\" data-tip=\"Klik untuk ubah tanggal / qty\">" + fdate(t.date) + "</a></td><td>" + pill(t.type) + "</td><td>" + esc(pName(t.pid)) + '</td><td class="n gr">+' + fmt(t.qty) + '</td><td class="mutd">' + esc(((t.ref || "") + " " + (t.note || "")).trim() || "–") + (t.exp ? ' <span class="pill">exp ' + fdate(t.exp) + "</span>" : "") + '</td><td><div class="acts">' + btn("", "editTD", t.id, "ghost icon", "edit", ' data-tip="Ubah tanggal / qty"') + btn("", "delT", t.id, "ghost icon", "trash", ' data-tip="Hapus transaksi ini"') + "</div></td></tr>"; }), "Belum ada stok masuk.") + (h.length > 150 ? '<p class="hint">Menampilkan 150 transaksi terbaru. Lihat semuanya di Laporan Stok.</p>' : "") + "</div></div>";
+      tb(["Tanggal", "Tipe", "Nama Barang", "Qty", "Ref / Catatan", ""], h.slice(0, 150).map(function (t) { return "<tr><td style=\"white-space:nowrap\"><a href=\"#\" data-a=\"editTD\" data-v=\"" + t.id + "\" data-tip=\"Klik untuk ubah tanggal / qty\">" + fdate(t.date) + "</a></td><td>" + pill(t.type) + "</td><td>" + esc(pName(t.pid)) + '</td><td class="n gr">+' + fmt(t.qty) + '</td><td class="mutd">' + esc(((t.ref || "") + " " + (t.note || "")).trim() || "–") + (t.exp ? ' <span class="pill">exp ' + fdate(t.exp) + "</span>" : "") + (t.ke ? ' <span class="pill">ke ' + RE_N[t.ke] + "</span>" : "") + '</td><td><div class="acts">' + btn("", "editTD", t.id, "ghost icon", "edit", ' data-tip="Ubah tanggal / qty"') + btn("", "delT", t.id, "ghost icon", "trash", ' data-tip="Hapus transaksi ini"') + "</div></td></tr>"; }), "Belum ada stok masuk.") + (h.length > 150 ? '<p class="hint">Menampilkan 150 transaksi terbaru. Lihat semuanya di Laporan Stok.</p>' : "") + "</div></div>";
   }
 
   /* ---------- Halaman: Non-Penjualan ---------- */
@@ -2165,7 +2184,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     cmd: function () { cmdOpen(); },
     theme: function () { applyTheme(isDark() ? "light" : "dark"); render(); }, setTheme: function (v) { applyTheme(v); render(); },
     print: function () { window.print(); },
-    jenis: function (v) { ST.f.jenis = v; render(); }, radd: function () { ST.rows.push({ pid: "", qty: 1 }); render(); }, rdel: function (v) { ST.rows.splice(+v, 1); if (!ST.rows.length) ST.rows = [{ pid: "", qty: 1 }]; render(); },
+    jenis: function (v) { ST.f.jenis = v; render(); }, reKe: function (v) { ST.f.ke = v; render(); }, radd: function () { ST.rows.push({ pid: "", qty: 1 }); render(); }, rdel: function (v) { ST.rows.splice(+v, 1); if (!ST.rows.length) ST.rows = [{ pid: "", qty: 1 }]; render(); },
     addP: function () { ST.edit = "new"; render(); }, editP: function (v) { ST.edit = v; render(); }, cancelP: function () { ST.edit = null; render(); },
     editQ: function (v) { ST.edit = v; ST.fq = true; render(); },
     saveP: function () {
@@ -2240,13 +2259,14 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     },
     saveMasuk: function () {
       var r = rowsOk(); if (!r.length) { toast("Pilih barang dan isi qty", "err"); return; }
-      var tot = 0; r.forEach(function (x) { tot += x.qty; DB.trx.push({ id: nid("T"), date: ST.f.date || today(), type: ST.f.jenis || "masuk", pid: x.pid, qty: x.qty, ref: ST.f.ref || "", note: ST.f.note || "", exp: (ST.f.jenis || "masuk") === "masuk" && ST.f.exp ? ST.f.exp : undefined }); });
+      if (ST.f.jenis === "retur" && !RE_N[ST.f.ke]) { toast("Pilih dulu: barang retur ditaruh di Gudang atau Etalase", "err"); return; }
+      var tot = 0; r.forEach(function (x) { tot += x.qty; DB.trx.push({ id: nid("T"), date: ST.f.date || today(), type: ST.f.jenis || "masuk", pid: x.pid, qty: x.qty, ref: ST.f.ref || "", note: ST.f.note || "", exp: (ST.f.jenis || "masuk") === "masuk" && ST.f.exp ? ST.f.exp : undefined }); if (ST.f.jenis === "retur") reTaruh(DB.trx[DB.trx.length - 1], ST.f.ke); }); ST.f.ke = "";
       ST.rows = [{ pid: "", qty: 1 }]; ST.f.ref = ""; ST.f.note = ""; ST.f.exp = ""; save(); render(); toast("Stok masuk tersimpan: " + r.length + " barang, +" + fmt(tot) + " unit");
     },
     delT: function (v) {
       var t = DB.trx.filter(function (x) { return x.id === v; })[0]; if (!t) return;
       var b = bal(); if ((b[t.pid] || 0) - t.qty < 0) { warn("Transaksi ini tidak bisa dihapus karena stok " + pName(t.pid) + " akan menjadi minus. Stoknya sudah terpakai untuk transaksi keluar."); return; }
-      ask("Hapus transaksi " + TL[t.type] + " " + pName(t.pid) + " (+" + t.qty + ")? Stok akan dikurangi kembali.", function () { DB.trx = DB.trx.filter(function (x) { return x.id !== v; }); save(); render(); toast("Transaksi dihapus"); }, null, "Hapus transaksi?");
+      ask("Hapus transaksi " + TL[t.type] + " " + pName(t.pid) + " (+" + t.qty + ")? Stok akan dikurangi kembali.", function () { reTaruh(t, ""); DB.trx = DB.trx.filter(function (x) { return x.id !== v; }); save(); render(); toast("Transaksi dihapus"); }, null, "Hapus transaksi?");
     },
     saveNon: function () {
       var r = rowsOk(), so = (ST.f.so || "").trim(); if (!so || !r.length) { toast("Nomor SO dan minimal satu barang wajib diisi", "err"); return; }
@@ -2964,6 +2984,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     o.innerHTML = '<div class="box sm"><div class="mh"><div><h2>Ubah Stok Masuk</h2><p></p></div><button class="btn ghost icon" id="tdx" aria-label="Tutup">' + ic("x", 16) + '</button></div>' +
       '<div class="row"><label>Tanggal<input type="date" id="tdv" value="' + esc(t.date) + '"></label><label>Qty<input type="number" id="tdq" min="1" step="1" inputmode="numeric" value="' + t.qty + '"></label></div>' +
       '<p class="hint" id="tdh" style="margin:-4px 0 8px"></p>' +
+      (t.type === "retur" ? '<label>Barang retur ditaruh di<select id="tdke">' + [["", "Belum dipilih"], ["g", "Gudang"], ["e", "Etalase"]].map(function (x) { return '<option value="' + x[0] + '"' + ((t.ke || "") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select></label><p class="hint" style="margin:0 0 8px">Kolom add di buku tujuan ikut diisi. Kalau add-nya sudah Anda isi manual, biarkan Belum dipilih supaya tidak dobel.</p>' : "") +
       (other ? '<label style="display:flex;gap:10px;align-items:center;margin:4px 0 6px;font-weight:600"><input type="checkbox" id="tdall" checked style="width:20px;height:20px;min-height:0;flex:none">Ubah tanggal ' + other + ' barang lain dalam catatan yang sama juga</label><p class="hint" style="margin:0 0 6px">Qty hanya berubah untuk barang ini.</p>' : "") +
       '<div class="mf"><button class="btn ghost" id="tdc">Batal</button><button class="btn grad" id="tds">' + ic("save", 16) + "<span>Simpan</span></button></div></div>";
     document.body.appendChild(o);
@@ -2981,7 +3002,9 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
       if (!(q > 0)) { toast("Qty minimal 1. Untuk membatalkan, hapus transaksinya.", "err"); $("tdq").focus(); return; }
       if (q < minQ) { toast("Qty minimal " + fmt(minQ) + ": sisanya sudah terpakai untuk transaksi keluar, stok akan minus.", "err"); $("tdq").focus(); return; }
       var list = other && $("tdall") && $("tdall").checked ? grp : [t], oq = t.qty;
+      var kes = list.map(function (x) { return x === t && $("tdke") ? $("tdke").value : x.ke || ""; }); if (t.type === "retur") list.forEach(function (x) { reTaruh(x, ""); });
       list.forEach(function (x) { x.date = d; }); t.qty = q;
+      if (t.type === "retur") list.forEach(function (x, i) { reTaruh(x, kes[i]); });
       close(); save(); render();
       toast("Tersimpan: " + fdate(d) + (q !== oq ? ", qty " + fmt(oq) + " → " + fmt(q) : "") + (list.length > 1 ? " (" + list.length + " barang ikut tanggal baru)" : ""));
     };
