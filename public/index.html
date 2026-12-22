@@ -884,6 +884,13 @@ table.bk{border-collapse:separate;border-spacing:0;font-size:.8rem;font-variant-
     radial-gradient(600px 420px at 50% 55%,rgba(255,228,170,.35),transparent 65%)}
 }
 .bk-wrap{contain:content}
+/* tombol judul & tab Cek Fisik sejajar */
+.ra .btn,.ra label.btn{margin:0}
+.ra{align-items:center}
+.fz-tabs.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.fz-tabs.seg button{justify-content:center;width:100%}
+@media (min-width:1700px){.fz-tabs.seg{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media (max-width:860px){.fz-tabs.seg{grid-template-columns:repeat(2,minmax(0,1fr))}.ph .ra{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));width:100%}.ph .ra .btn{width:100%;justify-content:center}}
 /* Gudang Retur */
 .gr-b{display:flex;gap:8px;flex-wrap:wrap}
 .gr-i,.gr-h{display:flex;align-items:center;gap:16px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
@@ -1733,11 +1740,10 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
   // barang dari gudang / etalase / toko dipindah ke Gudang Retur (stok sistem tetap, hanya pindah tempat)
   var RD_N = { g: "Gudang", e: "Etalase", t: "Toko" };
   function rdIsi(L, pid) { // sisa yang tercatat hari ini; null = belum ada catatannya
-    var d = today(), x = (bk()[L][d] || {})[pid] || {}; if (L === "e") return x.i == null ? null : cxR(x.i + eAdd(pid, d));
+    var d = today(), x = (bk()[L][d] || {})[pid] || {}; if (L === "e") return x.i == null ? null : cxR(x.i + eAdd(pid, d) - (x.o || 0));
     var i = lIn(L, pid, d); if (i == null) return null; return cxR(i + (x.a != null ? x.a : L === "t" ? tAddAuto(pid, d) || 0 : 0) - (x.o || 0));
   }
   function rdOut(L, d, pid, q) {
-    if (L === "e") return; // etalase dihitung ulang tiap pagi, jadi barang yang keluar otomatis tidak ikut terhitung lagi
     var B = bk(), day = B[L][d] || (B[L][d] = {}), c = day[pid] || (day[pid] = {}), n = Math.max(0, cxR((c.o || 0) + q)); if (n) c.o = n; else delete c.o;
     if (!Object.keys(c).length) delete day[pid]; if (!Object.keys(day).length) delete B[L][d];
     if (L === "g") { // tandai supaya Out ini tidak dianggap kiriman ke etalase
@@ -1746,9 +1752,10 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     FZ.memo = null; FZ.ver++;
   }
   function rdSimpan(L, pid, q, ket) {
-    var d = today(), m = { id: nid("RP"), pid: pid, qty: q, ke: "r", dari: L, date: d, ket: ket };
-    rdOut(L, d, pid, q); reAdd("r", d, pid, q); if (!DB.returPindah) DB.returPindah = []; DB.returPindah.push(m); save(); render();
-    toast(fmt(q) + " pcs dari " + RD_N[L] + " masuk Gudang Retur");
+    var d = today(), m = { id: nid("RP"), pid: pid, qty: q, ke: "r", dari: L, date: d, kd: d, ket: ket };
+    if (L === "e") { var E = bk().e; if (!(E[d] && Object.keys(E[d]).some(function (p) { return E[d][p] && E[d][p].i != null; }))) m.kd = cxPrev(d) || d; } // dipotong dari hitungan etalase terakhir
+    rdOut(L, m.kd, pid, q); reAdd("r", d, pid, q); if (!DB.returPindah) DB.returPindah = []; DB.returPindah.push(m); save(); render();
+    toast(fmt(q) + " pcs dari " + RD_N[L] + " masuk Gudang Retur, " + RD_N[L] + " berkurang");
   }
   function rePanel() {
     var pin = (DB.returPindah || []).filter(function (m) { return !m.dari; }), dr = (DB.returPindah || []).filter(function (m) { return m.dari; });
@@ -3110,7 +3117,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     var m = (DB.returPindah || []).filter(function (x) { return x.id === id; })[0]; if (!m) return;
     if (m.dari) {
       if (reIsi(m.pid) < m.qty) { warn("Barang ini sudah dipindahkan lagi dari Gudang Retur. Batalkan dulu pemindahan yang terakhir."); return; }
-      ask("Batalkan? " + fmt(m.qty) + " pcs " + pName(m.pid) + " kembali tercatat di " + RD_N[m.dari] + ".", function () { reAdd("r", m.date, m.pid, -m.qty); rdOut(m.dari, m.date, m.pid, -m.qty); DB.returPindah = DB.returPindah.filter(function (x) { return x.id !== id; }); save(); render(); toast("Pemindahan dibatalkan"); });
+      ask("Batalkan? " + fmt(m.qty) + " pcs " + pName(m.pid) + " kembali tercatat di " + RD_N[m.dari] + ".", function () { reAdd("r", m.date, m.pid, -m.qty); if (m.dari !== "e" || m.kd) rdOut(m.dari, m.kd || m.date, m.pid, -m.qty); DB.returPindah = DB.returPindah.filter(function (x) { return x.id !== id; }); save(); render(); toast("Pemindahan dibatalkan"); });
       return;
     }
     ask("Batalkan pemindahan " + fmt(m.qty) + " pcs " + pName(m.pid) + "? Barangnya kembali tercatat di Gudang Retur.", function () {
@@ -3247,7 +3254,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
   function rIn(pid, d) { var s = bkMemo().r[pid]; return s && s[d] != null ? s[d] : null; }
   function lIn(L, pid, d) { return L === "t" ? tIn(pid, d) : L === "r" ? rIn(pid, d) : gIn(pid, d); }
   function eSt(pid, d) { var x = (bk().e[d] || {})[pid]; return x && x.i != null ? x.i : null; }
-  function eSold(pid, d) { var a = eSt(pid, d), b2 = eSt(pid, addDay(d, 1)), x = (bk().e[d] || {})[pid] || {}; return a == null || b2 == null ? null : a + eAdd(pid, d) - b2; }
+  function eSold(pid, d) { var a = eSt(pid, d), b2 = eSt(pid, addDay(d, 1)), x = (bk().e[d] || {})[pid] || {}; return a == null || b2 == null ? null : a + eAdd(pid, d) - (x.o || 0) - b2; } // x.o = dipindah ke Gudang Retur
   function sysAt(D) { var m = {}; DB.trx.forEach(function (t) { if (t.date < D || (t.type === "awal" && t.date <= D)) m[t.pid] = (m[t.pid] || 0) + t.qty; }); return m; }
   function fzRows(D, sys) {
     sys = sys || sysAt(D); var M = bkMemo();
@@ -3359,7 +3366,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
         if (L === "g") { var gi = gIn(p.id, ds); return cell("i", 0, x.i, gi, x.i == null ? "auto" : "") + cell("a", 1, x.a) + cell("o", 2, x.o); }
         if (L === "r") return cell("i", 0, x.i, rIn(p.id, ds), x.i == null ? "auto" : "") + cell("a", 1, x.a) + cell("o", 2, x.o);
         if (L === "t") { var ti = tIn(p.id, ds), ta = x.a == null ? tAddAuto(p.id, ds) : null; return cell("i", 0, x.i, ti, x.i == null ? "auto" : "") + cell("a", 1, x.a, ta, ta ? "auto" : "") + cell("o", 2, x.o); }
-        var sd = eSold(p.id, ds), aa = x.a == null ? eAddAuto(p.id, ds) : null; return cell("i", 0, x.i, "") + cell("a", 1, x.a, aa, aa ? "auto" : "") + '<td class="calc' + bkTagAttr(L, ds, p.id, "s") + '" data-sold="' + ds + '">' + (sd == null ? "" : fmt(sd)) + "</td>";
+        var sd = eSold(p.id, ds), aa = x.a == null ? eAddAuto(p.id, ds) : null; return cell("i", 0, x.i, "") + cell("a", 1, x.a, aa, aa ? "auto" : "") + '<td class="calc' + bkTagAttr(L, ds, p.id, "s") + '" data-sold="' + ds + '"' + (x.o ? ' title="' + fmt(x.o) + ' pcs dipindah ke Gudang Retur, tidak dihitung terjual"' : "") + '>' + (sd == null ? "" : fmt(sd)) + "</td>";
       }).join("") + "</tr>";
     }).join("");
     var foot = '<tr><td class="sk n0"></td><td class="sk n1"><b>Total</b></td>' + days.map(function (ds) { return '<td class="c0" data-t="' + ds + '|0"></td><td data-t="' + ds + '|1"></td><td data-t="' + ds + '|2"></td>'; }).join("") + "</tr>";
@@ -3772,9 +3779,9 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
       var prev = cxPrev(D), items = cxEtList(), lastSec = "";
       body = '<div class="cx-lab" style="margin-top:0">Hitung etalase tanggal <input type="date" id="cxd" value="' + esc(D) + '" style="border:1.5px solid #e4d9fb;border-radius:10px;padding:4px 8px;background:#fff"> Semua angka dalam pcs. Tersimpan otomatis setelah diketik.</div>' + srch +
         items.map(function (p, i) {
-          var c = cxCell("e", D, p.id), pv = prev ? cxCell("e", prev, p.id) : {}, ma = pv.a != null ? pv.a : cxMasuk(p.id, prev, D), k = (c.i != null && pv.i != null) ? cxR(pv.i + ma - c.i) : null, sh = "";
+          var c = cxCell("e", D, p.id), pv = prev ? cxCell("e", prev, p.id) : {}, ma = pv.a != null ? pv.a : cxMasuk(p.id, prev, D), k = (c.i != null && pv.i != null) ? cxR(pv.i + ma - (pv.o || 0) - c.i) : null, sh = "";
           if (p.sec && p.sec !== lastSec) { lastSec = p.sec; sh = '<div class="cx-sec">' + p.sec + "</div><br>"; }
-          return sh + '<div class="cx-c"><b>' + esc(p.name) + '</b><div class="m">' + (prev ? "Kemarin (" + fdate(prev) + "): " + (pv.i != null ? fmt(pv.i) + " pcs" : "-") : "Belum ada hitungan sebelumnya, hitungan ini jadi patokan.") + '</div><div class="cx-2">' +
+          return sh + '<div class="cx-c"><b>' + esc(p.name) + '</b><div class="m">' + (prev ? "Kemarin (" + fdate(prev) + "): " + (pv.i != null ? fmt(pv.i) + " pcs" : "-") + (pv.o ? " · ke Gudang Retur " + fmt(pv.o) + " pcs" : "") : "Belum ada hitungan sebelumnya, hitungan ini jadi patokan.") + '</div><div class="cx-2">' +
             (prev ? '<label>Masuk dari gudang (+pcs)<input id="cxa' + i + '" type="number" inputmode="numeric" min="0" data-cx="a" data-v="' + esc(p.id) + '" value="' + ma + '"></label>' : "") +
             '<label>HITUNG HARI INI (pcs)<input id="cxi' + i + '" type="number" inputmode="numeric" min="0" data-cx="i" data-v="' + esc(p.id) + '" value="' + (c.i != null ? c.i : "") + '" placeholder="ketik"></label></div>' +
             '<div class="cx-p"><div><small>HARI INI' + (c.i != null && c.ti ? ' · <span class="cx-jm">🕒 ' + cxJam(c.ti) + "</span>" : "") + '</small><b class="k">' + (c.i != null ? fmt(c.i) + " pcs" : "–") + "</b></div><div><small>KELUAR</small><b" + (k != null && k < 0 ? ' class="bad"' : "") + ">" + (k != null ? fmt(k) + " pcs" + (k < 0 ? " (minus, cek lagi)" : "") : (prev ? "–" : "patokan awal")) + "</b></div></div></div>";
@@ -3782,7 +3789,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     } else {
       var Bd2 = bk().e[D] || {}, prv = cxPrev(D), rows = CX_ECAT.map(function (n) { return fzPid(n); }).filter(function (pid, i, a) { return pid && pid !== "-" && a.indexOf(pid) === i && Bd2[pid] && Bd2[pid].i != null; });
       body = rows.length ? '<div class="cx-lab" style="margin-top:0">HASIL HITUNGAN ' + fdate(D).toUpperCase() + "</div>" + rows.map(function (pid) {
-        var c = Bd2[pid], pv = prv ? cxCell("e", prv, pid) : {}, ma = pv.a != null ? pv.a : cxMasuk(pid, prv, D), k = (pv.i != null) ? cxR(pv.i + ma - c.i) : null;
+        var c = Bd2[pid], pv = prv ? cxCell("e", prv, pid) : {}, ma = pv.a != null ? pv.a : cxMasuk(pid, prv, D), k = (pv.i != null) ? cxR(pv.i + ma - (pv.o || 0) - c.i) : null;
         return '<div class="cx-e">' + cxImg(pid, pName(pid)) + '<div class="t"><b>' + esc(pName(pid)) + "</b><small>" + (c.ti ? '<span class="cx-jm">🕒 ' + cxJam(c.ti) + "</span> " : "") + "Hitung " + fmt(c.i) + " pcs" + (k != null ? " · keluar " + fmt(k) + " pcs" : " · patokan awal") + "</small></div></div>";
       }).join("") : '<div class="cx-em">Belum ada hitungan untuk tanggal ini.</div>';
     }
