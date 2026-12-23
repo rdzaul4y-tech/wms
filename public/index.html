@@ -2501,7 +2501,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     var k = ov.getAttribute("data-ov");
     if (k === "cmd") cmdClose(); else if (k === "kk") ACT.kkx(); else if (k === "so") ACT.soX(); else if (k === "dlg" && DLG && DLG.info) ACT.dlgOk();
   });
-  var KUNCI = /^(cxSave|cxDel|cxDone|cxFx|minAuto|pwAdd|pwDel|rsDel|rsDelG|rsEdit|rsToday|tpSave|tpDel|kcAdd|kcDel|ckIgn|ckOne|ckAll|ckRet|editTD|delT|saveMasuk|rePindah|reDari|reBatal|pindah|pdBatal|ksPay|ksSave|delAll|bkTag)$/;
+  var KUNCI = /^(cxSave|cxDel|cxDone|cxFx|minAuto|pwAdd|pwDel|rsDel|rsDelG|rsEdit|rsToday|tpSave|tpDel|kcAdd|kcDel|ckIgn|ckOne|ckAll|ckRet|editTD|delT|saveMasuk|rePindah|reDari|reBatal|pindah|pdBatal|isiAwal|ksPay|ksSave|delAll|bkTag)$/;
   document.addEventListener("click", function (e) {
     var ci = e.target.closest && e.target.closest("[data-ci]"); if (ci) { cmdRun(+ci.dataset.ci); return; }
     var a = e.target.closest("[data-a]"); if (!a || a.disabled) return; e.preventDefault(); $("tip").classList.remove("on"); if (SY.ro && KUNCI.test(a.dataset.a)) { toast("Akun ini hanya bisa melihat. Minta pemilik toko menambahkan email Anda.", "err"); return; } if (ACT[a.dataset.a]) ACT[a.dataset.a](a.dataset.v, a);
