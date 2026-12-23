@@ -2345,6 +2345,10 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     },
     saveMasuk: function () {
       var r = rowsOk(); if (!r.length) { toast("Pilih barang dan isi qty", "err"); return; }
+      if (ST.f.jenis === "retur" && !ST.f.okDup) {
+        var rn = ((ST.f.ref || "") + " " + (ST.f.note || "")).toUpperCase().match(/\d{6}[A-Z0-9]{8}|\d{17,19}/g) || [], rd = DB.trx.filter(function (t) { return t.qty > 0 && t.note === "Batal" && rn.indexOf(String(t.ref || "").replace("COCOK-", "")) >= 0 && r.some(function (x) { return x.pid === t.pid; }); })[0];
+        if (rd) { ask("Pesanan " + rd.ref.replace("COCOK-", "") + " sudah dikembalikan oleh Cocokkan Laporan (+" + fmt(rd.qty) + ", " + fdate(rd.date) + "). Kalau disimpan, stoknya bertambah dua kali. Tetap simpan?", function () { ST.f.okDup = 1; ACT.saveMasuk(); ST.f.okDup = 0; }, null, "Sudah pernah dikembalikan"); return; }
+      }
       if (ST.f.jenis === "retur" && !RE_N[ST.f.ke]) { toast("Pilih dulu barang retur ditaruh di mana", "err"); return; }
       var tot = 0; r.forEach(function (x) { tot += x.qty; DB.trx.push({ id: nid("T"), date: ST.f.date || today(), type: ST.f.jenis || "masuk", pid: x.pid, qty: x.qty, ref: ST.f.ref || "", note: ST.f.note || "", exp: (ST.f.jenis || "masuk") === "masuk" && ST.f.exp ? ST.f.exp : undefined }); reTaruh(DB.trx[DB.trx.length - 1], ST.f.ke || (ST.f.jenis === "retur" ? "" : "g")); }); ST.f.ke = "";
       ST.rows = [{ pid: "", qty: 1 }]; ST.f.ref = ""; ST.f.note = ""; ST.f.exp = ""; save(); render(); toast("Stok masuk tersimpan: " + r.length + " barang, +" + fmt(tot) + " unit");
@@ -3920,7 +3924,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
       return { date: date, so: so, name: name, qty: qi >= 0 ? +rest[qi] : 0, note: note, pid: tpGuess(name) };
     });
   }
-  function tpDup(r) { var k = TP.kind, ref = (k === "batal" ? "BATAL-" : k === "kurang" ? "KOREKSI-" : "SO-") + r.so, ty = k === "batal" ? "batal" : k === "kurang" ? "adj" : "nonjual"; return DB.trx.some(function (t) { return t.type === ty && t.ref === ref && t.pid === r.pid && t.date === r.date && (k === "batal" ? t.bq : Math.abs(t.qty)) === r.qty; }); }
+  function tpDup(r) { var k = TP.kind, ref = (k === "batal" ? "BATAL-" : k === "kurang" ? "KOREKSI-" : "SO-") + r.so, ty = k === "batal" ? "batal" : k === "kurang" ? "adj" : "nonjual"; if (k === "kurang" && r.so && DB.trx.some(function (t) { return t.ref === "COCOK-" + r.so && t.note === "Batal" && t.qty > 0 && t.pid === r.pid; })) return true; return DB.trx.some(function (t) { return t.type === ty && t.ref === ref && t.pid === r.pid && t.date === r.date && (k === "batal" ? t.bq : Math.abs(t.qty)) === r.qty; }); }
   function tpCard() {
     var h = '<div class="card tp-card"><div class="ch"><h3>' + ic("paste") + "Tempel dari Excel</h3>" + (TP.rows ? btn("Tutup", "tpX", null, "ghost sm", "x") : "") + "</div>";
     var kseg = '<div class="seg" style="margin-bottom:10px">' + [["keluar", "Sampel / free gift (barang keluar)"], ["batal", "Order batal, barang kembali"], ["kurang", "Koreksi tambah stok"]].map(function (o) { return '<button class="' + (TP.kind === o[0] ? "on" : "") + '" data-a="tpK" data-v="' + o[0] + '">' + o[1] + "</button>"; }).join("") + "</div>";
@@ -4182,6 +4186,17 @@ var GS_SCHEMA = (function () {
     render(); if (errs.length) warn(errs.join(" | ")); else toast("Laporan dibaca: " + rows.length + " baris");
   }
   function ckExc(st) { return !!RX.exc[nk(st)]; }
+  // Pembatalan yang stoknya sudah dikembalikan manual (Retur / Koreksi tambah stok), supaya tidak dikembalikan dua kali.
+  // "pasti" = nomor pesanannya tertulis di catatan; "mungkin" = barang dan jumlahnya sama, tanggalnya berdekatan, tapi tanpa nomor pesanan
+  function ckManual(no, ops) {
+    var need = {}; ops.forEach(function (o) { need[o.pid] = (need[o.pid] || 0) + o.qty; }); var ids = Object.keys(need).filter(function (k) { return need[k] > 0; }); if (!ids.length) return null;
+    var M = DB.trx.filter(function (t) { return (t.type === "retur" || t.type === "adj") && t.qty > 0 && need[t.pid]; }), tx = function (t) { return (t.ref || "") + " " + (t.note || ""); };
+    var kena = M.filter(function (t) { return tx(t).indexOf(no) >= 0; });
+    if (ids.every(function (k) { return kena.filter(function (t) { return t.pid === k; }).reduce(function (a, t) { return a + t.qty; }, 0) >= need[k]; })) return { pasti: 1, t: kena[0] };
+    var d = ops[0].date, a = addDay(d, -7), z = addDay(d, 7), m = [];
+    var cocok = ids.every(function (k) { var x = M.filter(function (t) { return t.pid === k && t.qty === need[k] && t.date >= a && t.date <= z && !/\d{6}[A-Z0-9]{8}|\d{17,19}/.test(tx(t)); })[0]; if (x) m.push(x); return !!x; });
+    return cocok ? { t: m[0] } : null;
+  }
   function ckCompute() {
     var d1 = CK.d1, d2 = CK.d2, L = {}, P = {}, unk = {};
     var kec = {}; (DB.kecuali || []).forEach(function (k) { kec[k.no] = k; });
@@ -4219,7 +4234,11 @@ var GS_SCHEMA = (function () {
       var rev = function () { var ops = []; Object.keys(p.bd).forEach(function (d) { Object.keys(p.bd[d]).forEach(function (pid) { if (p.bd[d][pid]) ops.push({ pid: pid, date: d, qty: p.bd[d][pid] }); }); }); return ops; };
       if (kec[no]) { if (p) add("kecuali", "Ada di daftar dikecualikan (" + esc(kec[no].note || "") + ") tapi stoknya terpotong", rev()); return; }
       if (!l) { if (p) add("info", "Ada di program tapi tidak ada di file laporan (mungkin di luar periode file)"); return; }
-      if (ckExc(l.st)) { if (p) add("batal", "Di laporan berstatus " + esc(l.st) + ", stok sudah terpotong " + fdate(p.date), rev()); return; }
+      if (ckExc(l.st)) { if (p) {
+          var bo = rev(), mn = ckManual(no, bo), mt = mn && (mn.t.type === "retur" ? "Retur" : "Koreksi tambah stok") + " " + fdate(mn.t.date) + " +" + fmt(mn.t.qty);
+          if (mn && mn.pasti) add("info", "Di laporan berstatus " + esc(l.st) + ". <b>Stoknya sudah Anda kembalikan manual</b> (" + mt + "), jadi tidak ada yang perlu dilakukan.");
+          else { add("batal", "Di laporan berstatus " + esc(l.st) + ", stok sudah terpotong " + fdate(p.date) + (mn ? '. <b class="rd">Cek dulu: mungkin sudah dikembalikan manual</b> (' + mt + ")" : ""), bo); if (mn) F[F.length - 1].dup = mt; }
+        } return; }
       if (!l.ship) { if (p) add("belum", "Resi sudah diupload " + fdate(p.date) + " tapi di laporan belum dikirim (" + esc(l.st) + ")", rev()); return; }
       if (!p && l.unk) { add("info", "Dikirim " + fdate(l.ship) + " tapi produknya belum cocok dengan master barang. Pilih barangnya di kotak kuning di atas."); return; }
       if (!p) { add("baru", "Dikirim " + fdate(l.ship) + " tapi belum terpotong di program", Object.keys(l.it).map(function (pid) { return { pid: pid, date: l.ship, qty: -l.it[pid] }; })); return; }
@@ -4238,7 +4257,7 @@ var GS_SCHEMA = (function () {
   function ckApply(idx) {
     var F = CK.F || [], list = idx == null ? F.map(function (f, i) { return i; }) : [idx], n = 0, byB = {};
     list.forEach(function (i) {
-      var f = F[i]; if (!f || !f.ops.length || CK.done[i]) return;
+      var f = F[i]; if (!f || !f.ops.length || CK.done[i] || (idx == null && f.dup)) return; // yang mungkin dobel harus diterapkan satu per satu
       f.ops.forEach(function (o) {
         if (!o.qty) return;
         var bk = f.plat + "|" + o.date, b = byB[bk];
@@ -4255,7 +4274,7 @@ var GS_SCHEMA = (function () {
     });
     Object.keys(byB).forEach(function (k) { var b = byB[k]; b.lines = []; DB.batches.push(b); });
     if (n) { save(); toast(n + " koreksi diterapkan"); }
-    CK.F = null; ckCompute(); render();
+    CK.F = null; CK.done = {}; ckCompute(); render(); // urutan baris berubah, jadi tanda selesai dihitung ulang
   }
   function pCocok() {
     var F = CK.rows ? (CK.F || ckCompute()) : null, act = F ? F.filter(function (f) { return f.ops.length; }) : [];
@@ -4415,8 +4434,8 @@ var GS_SCHEMA = (function () {
   PAGES.cocok = pCocok;
   (function () { for (var i = 0; i < NAV.length; i++) if (NAV[i][0] === "mp") { NAV.splice(i + 1, 0, ["cocok", "Cocokkan Laporan", "check"]); NAVP.splice(NAVP.indexOf(NAV[i]) + 1, 0, NAV[i + 1]); break; } })();
   ND.cocok = ["Resi vs laporan Shopee/TikTok", "--grn"];
-  ACT.ckAll = function () { var n = (CK.F || []).filter(function (f, i) { return f.ops.length && !CK.done[i]; }).length; ask("Terapkan " + n + " koreksi stok dari hasil pencocokan?", function () { ckApply(null); }); };
-  ACT.ckOne = function (v) { ckApply(+v); };
+  ACT.ckAll = function () { var n = (CK.F || []).filter(function (f, i) { return f.ops.length && !CK.done[i] && !f.dup; }).length, dp = (CK.F || []).filter(function (f, i) { return f.dup && !CK.done[i]; }).length; if (!n) { warn("Yang tersisa mungkin sudah dikembalikan manual. Cek dan terapkan satu per satu."); return; } ask("Terapkan " + n + " koreksi stok dari hasil pencocokan?" + (dp ? " " + dp + " pembatalan yang mungkin dobel dilewati." : ""), function () { ckApply(null); }); };
+  ACT.ckOne = function (v) { var f = (CK.F || [])[+v]; if (f && f.dup) { ask("Barang dan jumlah yang sama sudah pernah dikembalikan: " + f.dup + ". Kalau itu untuk pesanan ini, tekan Batal lalu tekan ✕ di barisnya. Tetap tambah stok?", function () { ckApply(+v); }, null, "Mungkin dobel"); return; } ckApply(+v); };
   ACT.ckRet = function (v) { var i = +v, f = (CK.F || [])[i]; if (!f || !f.rit) return; var pids = Object.keys(f.rit); ask("Catat barang kembali dari pesanan " + f.no + ": " + pids.map(function (p) { return pName(p) + " +" + fmt(f.rit[p]); }).join(", ") + "? Stok bertambah hari ini (Stok Masuk, retur).", function () { pids.forEach(function (p) { DB.trx.push({ id: nid("T"), date: today(), type: "retur", pid: p, qty: f.rit[p], ref: "RETUR-" + f.no, note: "Retur " + (f.plat === "tiktok" ? "TikTok" : "Shopee") + " (dari Cocokkan Laporan)" }); }); CK.done[i] = 1; save(); render(); toast("Retur dicatat"); }, null, "Barang kembali?"); };
   ACT.ckIgn = function (v) { var f = (CK.F || [])[+v]; if (!f) return; if (!DB.ckOk) DB.ckOk = []; DB.ckOk.push({ no: f.no, note: CKL[f.kind][0] + " - diabaikan", at: today() }); save(); CK.F = null; render(); toast("Pesanan " + f.no + " ditandai sudah dicek"); };
   ACT.kcAdd = function () {
