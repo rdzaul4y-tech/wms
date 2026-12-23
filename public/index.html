@@ -898,10 +898,11 @@ table.bk{border-collapse:separate;border-spacing:0;font-size:.8rem;font-variant-
 .fz-tabs.seg button{justify-content:center;width:100%}
 @media (min-width:1700px){.fz-tabs.seg{grid-template-columns:repeat(8,minmax(0,1fr))}}
 @media (max-width:860px){.fz-tabs.seg{grid-template-columns:repeat(2,minmax(0,1fr))}.ph .ra{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));width:100%}.ph .ra .btn{width:100%;justify-content:center}}
-.ke-seg{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:6px}.ke-seg.n4{grid-template-columns:repeat(2,minmax(0,1fr))}.ke-seg button{justify-content:center;width:100%}
+.ke-seg{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:6px}.ke-seg.n4{grid-template-columns:repeat(2,minmax(0,1fr))}.ke-seg.n5{grid-template-columns:repeat(2,minmax(0,1fr))}.ke-seg.n5 button:last-child{grid-column:1/-1}.ke-seg button{justify-content:center;width:100%}
 @media (min-width:1500px){.ke-seg.n4{grid-template-columns:repeat(4,minmax(0,1fr))}}
-/* Gudang Retur */
 .gr-b{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:860px){.ph .ra>.btn:first-child{grid-column:1/-1}.gr-b{display:grid;grid-template-columns:1fr;width:100%}.gr-b .btn{width:100%;justify-content:center}}
+/* Gudang Retur */
 .gr-i,.gr-h{display:flex;align-items:center;gap:16px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
 .gr-h{border-width:0 0 1px;border-radius:0;padding:12px 4px;margin:0}.gr-h:last-child{border:0}
 .gr-n{flex:1;min-width:0}.gr-n b{display:block;overflow-wrap:anywhere;line-height:1.35}.gr-n small{color:var(--mut);display:block;margin-top:3px;overflow-wrap:anywhere}
@@ -1773,12 +1774,16 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     toast(fmt(q) + " pcs dari " + RD_N[L] + " masuk Gudang Retur, " + RD_N[L] + " berkurang");
   }
   /* ---------- Pindah Barang antar gudang / etalase / toko, atau diambil CS ---------- */
-  var PD_K = { g: "Gudang", e: "Etalase", t: "Toko", x: "Diambil CS / keluar" }, PD_N = { g: "Pindah ke Gudang", e: "", t: "Pindah ke Toko", x: "Diambil CS" };
+  var PD_K = { g: "Gudang", e: "Etalase", t: "Toko", r: "Gudang Retur", x: "Diambil CS / keluar" }, PD_N = { g: "Pindah ke Gudang", e: "", t: "Pindah ke Toko", x: "Diambil CS" };
+  // barang yang fisiknya sudah ada di toko / Gudang Retur tapi belum pernah tercatat: stok sistem ikut bertambah
+  function awalCatat(L, pid, q, ket) {
+    var t0 = { id: nid("T"), date: today(), type: "masuk", pid: pid, qty: q, ref: L === "t" ? "TOKO-AWAL" : "RETUR-AWAL", note: (L === "t" ? "Stok awal toko" : "Stok awal Gudang Retur") + (ket ? " - " + ket : "") }; DB.trx.push(t0); reTaruh(t0, L); return t0.id;
+  }
   function pdSimpan(L, ke, pid, q, ket, sisa) {
+    if (L === "r") { rePindahSimpan(pid, q, ke); return; }
+    if (ke === "r") { if (sisa != null) awalCatat("t", pid, cxR(q + sisa), ""); rdSimpan(L, pid, q, ket); return; }
     var d = today(), m = { id: nid("PD"), pid: pid, qty: q, dari: L, ke: ke, date: d, kd2: d, ket: ket };
-    if (sisa != null) { // stok toko belum pernah dicatat: masukkan dulu sebagai stok awal
-      m.awal = nid("T"); var t0 = { id: m.awal, date: d, type: "masuk", pid: pid, qty: cxR(q + sisa), ref: "TOKO-AWAL", note: "Stok awal toko" }; DB.trx.push(t0); reTaruh(t0, "t");
-    }
+    if (sisa != null) m.awal = awalCatat("t", pid, cxR(q + sisa), ""); // stok toko belum pernah dicatat: masukkan dulu sebagai stok awal
     if (L === "e") { var E = bk().e; if (!(E[d] && Object.keys(E[d]).some(function (p) { return E[d][p] && E[d][p].i != null; }))) m.kd2 = cxPrev(d) || d; }
     rdOut(L, m.kd2, pid, q, PD_N[ke]);
     if (ke === "x") { m.trx = nid("T"); DB.trx.push({ id: m.trx, date: d, type: "nonjual", pid: pid, qty: -q, ref: "CS-" + m.id, note: "Lainnya - Diambil CS dari " + PD_K[L] + (ket ? ": " + ket : "") }); }
@@ -1806,15 +1811,15 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
       var rf = x.src.map(function (t) { return ((t.ref || "") + " " + (t.note || "")).trim(); }).filter(Boolean).join(", ");
       return '<div class="gr-i"><div class="gr-n"><b>' + esc(x.p.name) + "</b><small>" + umur(x.tgl) + (rf ? " · " + esc(rf) : "") + '</small></div><div class="gr-q">' + fmt(x.q) + "<small>pcs</small></div>" + btn("Pindahkan", "rePindah", x.p.id, "grad", "undo") + "</div>";
     }).join("");
-    var R = masuk.map(function (t, i) { return { d: t.date, i: i, k: 0, pid: t.pid, q: t.qty, n: [t.rp ? "Dari " + RD_N[t.dari] : t.type === "masuk" ? "Barang masuk" : "Retur", "t-grn"], id: t.rp ? t.id : "", ket: (t.rp ? t.note : (t.ref || "") + " " + (t.note || "")).trim() }; })
+    var R = masuk.map(function (t, i) { return { d: t.date, i: i, k: 0, pid: t.pid, q: t.qty, n: [t.rp ? "Dari " + RD_N[t.dari] : t.type === "masuk" ? "Barang masuk" : "Retur", "t-grn"], id: t.rp ? t.id : "", tid: t.rp ? "" : t.id, ket: (t.rp ? t.note : (t.ref || "") + " " + (t.note || "")).trim() }; })
       .concat(pin.map(function (m, i) { return { d: m.date, i: i, k: 1, pid: m.pid, q: -m.qty, n: m.ke === "x" ? ["Rusak", "t-red"] : ["Ke " + RE_N[m.ke], "t-pri"], id: m.id, ket: "" }; }))
       .sort(function (a, b) { return a.d !== b.d ? (a.d < b.d ? 1 : -1) : b.k - a.k || b.i - a.i; });
     var tot = l.reduce(function (s, x) { return s + x.q; }, 0);
-    return '<div class="card"><div class="ch"><h3 style="margin:0">' + ic("undo") + 'Isi Gudang Retur <span class="pill">' + l.length + " barang · " + fmt(tot) + " pcs</span></h3>" + '<div class="gr-b">' + btn("Dari gudang / etalase / toko", "reDari", null, "ghost", "undo") + btn("Retur pembeli", "reBaru", null, "ghost", "plus") + "</div></div>" +
+    return '<div class="card"><div class="ch"><h3 style="margin:0">' + ic("undo") + 'Isi Gudang Retur <span class="pill">' + l.length + " barang · " + fmt(tot) + " pcs</span></h3>" + '<div class="gr-b">' + btn("Isi langsung", "isiAwal", "r", "grad", "plus") + btn("Dari gudang / etalase / toko", "reDari", null, "ghost", "undo") + btn("Retur pembeli", "reBaru", null, "ghost", "plus") + "</div></div>" +
       '<p class="hint" style="margin:0 0 14px">Barang retur pembeli, atau barang bermasalah dari gudang, etalase, dan toko. Setelah dicek, tekan <b>Pindahkan</b> ke Gudang, Etalase, atau Rusak.</p>' +
-      (kartu || '<div class="gr-0">' + ic("undo", 30) + "<b>Gudang Retur kosong</b><span>Barang akan muncul di sini setelah dicatat.</span></div>") + "</div>" +
+      (kartu || '<div class="gr-0">' + ic("undo", 30) + "<b>Gudang Retur kosong</b><span>Kalau barangnya sudah ada tapi belum tercatat, tekan <b>Isi langsung</b>.</span></div>") + "</div>" +
       (R.length ? '<div class="card" style="margin-top:16px"><h3>' + ic("clock") + 'Riwayat <span class="pill">' + R.length + "</span></h3>" + R.slice(0, 60).map(function (x) {
-        return '<div class="gr-h"><span class="gr-t ' + x.n[1] + '">' + x.n[0] + '</span><div class="gr-n"><b>' + esc(pName(x.pid)) + "</b><small>" + fdate(x.d) + (x.ket ? " · " + esc(x.ket) : "") + '</small></div><b class="' + (x.q > 0 ? "gr" : "rd") + '">' + (x.q > 0 ? "+" : "−") + fmt(Math.abs(x.q)) + "</b>" + (x.id ? btn("", "reBatal", x.id, "ghost icon", "trash", ' data-tip="Batalkan pemindahan ini"') : '<i class="gr-s"></i>') + "</div>";
+        return '<div class="gr-h"><span class="gr-t ' + x.n[1] + '">' + x.n[0] + '</span><div class="gr-n"><b>' + esc(pName(x.pid)) + "</b><small>" + fdate(x.d) + (x.ket ? " · " + esc(x.ket) : "") + '</small></div><b class="' + (x.q > 0 ? "gr" : "rd") + '">' + (x.q > 0 ? "+" : "−") + fmt(Math.abs(x.q)) + "</b>" + (x.id ? btn("", "reBatal", x.id, "ghost icon", "trash", ' data-tip="Batalkan pemindahan ini"') : x.tid ? btn("", "delT", x.tid, "ghost icon", "trash", ' data-tip="Hapus catatan ini"') : '<i class="gr-s"></i>') + "</div>";
       }).join("") + "</div>" : "");
   }
   function rePindahSimpan(pid, q, ke) {
@@ -3313,16 +3318,27 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     };
   };
 
+  ACT.isiAwal = function (L) {
+    if ($("iaov")) return; var nm = L === "t" ? "Toko" : "Gudang Retur", n = 0, o = document.createElement("div"); o.className = "ov"; o.id = "iaov";
+    o.innerHTML = '<div class="box sm"><div class="mh"><div><h2>Isi langsung ' + nm + '</h2><p>Untuk barang yang sudah ada di ' + nm + ' tapi belum tercatat. Stok sistem ikut bertambah.</p></div><button class="btn ghost icon" id="iax" aria-label="Tutup">' + ic("x", 16) + '</button></div><label>Barang<select id="iap">' + opts("") + '</select></label><label>Qty (pcs)<input type="number" id="iaq" min="1" inputmode="numeric" placeholder="ketik"></label><p class="hint" id="iah" style="margin:-4px 0 8px"></p><label>Catatan (opsional)<input id="ian" maxlength="60" placeholder="' + (L === "t" ? "" : "mis. nomor pesanan atau alasan retur") + '"></label><p class="hint" style="margin:0 0 8px">Kalau barangnya diambil dari gudang, etalase, atau tempat lain yang sudah tercatat, pakai <b>Pindah Barang</b> supaya tidak dobel.</p><div class="mf"><button class="btn ghost" id="iac">Selesai</button><button class="btn grad" id="ias">' + ic("save", 16) + "<span>Simpan</span></button></div></div>";
+    document.body.appendChild(o); $("iax").onclick = $("iac").onclick = function () { o.remove(); };
+    $("iap").onchange = function () { var p = $("iap").value, v = !p ? 0 : L === "t" ? rdIsi("t", p) : reIsi(p); $("iah").textContent = v ? "Sudah tercatat di " + nm + ": " + fmt(v) + " pcs. Qty ini akan ditambahkan." : ""; };
+    $("ias").onclick = function () {
+      var p = $("iap").value, q = parseFloat(String($("iaq").value).replace(",", ".")); if (!p) { toast("Pilih barangnya", "err"); return; } if (!(q > 0)) { toast("Isi qty", "err"); return; }
+      awalCatat(L, p, q, $("ian").value.trim()); save(); render(); n++; toast(fmt(q) + " pcs " + pName(p) + " dicatat di " + nm);
+      $("iaq").value = ""; $("ian").value = ""; var sl = $("iap"); sl.value = ""; sl.dispatchEvent(new Event("change", { bubbles: true })); $("iah").textContent = n + " barang sudah dicatat. Pilih barang berikutnya, atau tekan Selesai.";
+    };
+  };
   ACT.pindah = function (dr) {
     if ($("pdov")) return; var L = PD_K[dr] && dr !== "x" ? dr : "", ke = "", o = document.createElement("div"); o.className = "ov"; o.id = "pdov";
     var seg = function (id, a) { return '<div class="seg ke-seg n' + a.length + '" id="' + id + '" style="margin-bottom:12px">' + a.map(function (k) { return '<button data-k2="' + k + '">' + PD_K[k] + "</button>"; }).join("") + "</div>"; };
-    o.innerHTML = '<div class="box sm"><div class="mh"><div><h2>Pindah Barang</h2><p>Kedua buku terisi otomatis.</p></div><button class="btn ghost icon" id="pdx" aria-label="Tutup">' + ic("x", 16) + "</button></div><label>Dari</label>" + seg("pdl", ["g", "e", "t"]) + "<label>Ke</label>" + seg("pdk", ["g", "e", "t", "x"]) + '<label>Barang<select id="pdp">' + opts("") + '</select></label><label>Qty (pcs)<input type="number" id="pdq" min="1" inputmode="numeric" placeholder="ketik"></label><p class="hint" id="pdh" style="margin:-4px 0 8px"></p><label id="pdsw" hidden>Sisa di toko setelah dipindah (pcs)<input type="number" id="pds" min="0" inputmode="numeric" placeholder="hitung lalu ketik, 0 kalau habis"></label><label>Catatan (opsional)<input id="pdn" maxlength="60"></label><div class="mf"><button class="btn ghost" id="pdc">Batal</button><button class="btn grad" id="pdsv">' + ic("save", 16) + "<span>Simpan</span></button></div></div>";
+    o.innerHTML = '<div class="box sm"><div class="mh"><div><h2>Pindah Barang</h2><p>Kedua buku terisi otomatis.</p></div><button class="btn ghost icon" id="pdx" aria-label="Tutup">' + ic("x", 16) + "</button></div><label>Dari</label>" + seg("pdl", ["g", "e", "t", "r"]) + "<label>Ke</label>" + seg("pdk", ["g", "e", "t", "r", "x"]) + '<label>Barang<select id="pdp">' + opts("") + '</select></label><label>Qty (pcs)<input type="number" id="pdq" min="1" inputmode="numeric" placeholder="ketik"></label><p class="hint" id="pdh" style="margin:-4px 0 8px"></p><label id="pdsw" style="display:none">Sisa di toko setelah dipindah (pcs)<input type="number" id="pds" min="0" inputmode="numeric" placeholder="hitung lalu ketik, 0 kalau habis"></label><label>Catatan (opsional)<input id="pdn" maxlength="60"></label><div class="mf"><button class="btn ghost" id="pdc">Batal</button><button class="btn grad" id="pdsv">' + ic("save", 16) + "<span>Simpan</span></button></div></div>";
     document.body.appendChild(o); var close = function () { o.remove(); }; $("pdx").onclick = $("pdc").onclick = close;
-    var sisa = function () { var p = $("pdp").value; return L && p ? rdIsi(L, p) : undefined; }, baru = function () { return L === "t" && sisa() === null; };
+    var sisa = function () { var p = $("pdp").value; return L && p ? (L === "r" ? reIsi(p) : rdIsi(L, p)) : undefined; }, baru = function () { return L === "t" && sisa() === null; };
     var info = function () {
       [].forEach.call($("pdl").children, function (b) { b.className = b.dataset.k2 === L ? "on" : ""; }); if (ke === L) ke = "";
-      [].forEach.call($("pdk").children, function (b) { b.disabled = b.dataset.k2 === L; b.style.opacity = b.disabled ? .35 : ""; b.className = b.dataset.k2 === ke ? "on" : ""; });
-      var v = sisa(); $("pdsw").hidden = !baru(); $("pdh").textContent = v === undefined ? "" : baru() ? "Stok toko barang ini belum pernah diisi. Isi juga sisanya di bawah, nanti dicatat sebagai stok awal toko dan stok sistem ikut bertambah." : v === null ? "Stok " + PD_K[L] + " barang ini belum tercatat hari ini." : "Tercatat di " + PD_K[L] + ": " + fmt(v) + " pcs.";
+      [].forEach.call($("pdk").children, function (b) { b.disabled = b.dataset.k2 === L; b.style.opacity = b.disabled ? .35 : ""; if (b.dataset.k2 === "x") b.textContent = L === "r" ? "Rusak / dibuang" : PD_K.x; b.className = b.dataset.k2 === ke ? "on" : ""; });
+      var v = sisa(); $("pdsw").style.display = baru() ? "" : "none"; $("pdh").textContent = v === undefined ? "" : baru() ? "Stok toko barang ini belum pernah diisi. Isi juga sisanya di bawah, nanti dicatat sebagai stok awal toko dan stok sistem ikut bertambah." : v === null ? "Stok " + PD_K[L] + " barang ini belum tercatat hari ini." : "Tercatat di " + PD_K[L] + ": " + fmt(v) + " pcs.";
     };
     $("pdl").onclick = function (e) { var b = e.target.closest("[data-k2]"); if (b) { L = b.dataset.k2; info(); } }; $("pdk").onclick = function (e) { var b = e.target.closest("[data-k2]"); if (b && !b.disabled) { ke = b.dataset.k2; info(); } };
     $("pdp").onchange = info; info();
@@ -3718,7 +3734,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
         : tab === "t" ? "Toko = display (stok cenderung tetap). Isi <b>In</b> sekali sebagai stok awal; hari berikutnya terisi otomatis (In + add − Out). <b>add</b> = kiriman dari gudang atau etalase (Out gudang yang ditandai <b>Kirim ke toko</b> masuk otomatis, angka abu-abu), <b>Out</b> = diambil CS. Stok toko ikut dihitung di Perbandingan."
         : "Isi <b>Stock</b> hasil hitung pagi dan <b>add</b> (kiriman dari gudang). Kolom <b>Sold</b> dihitung otomatis: Stock + add − Stock besok.";
       if (tab === "r") return head + tabs + rePanel();
-      return head + tabs + miss + '<div class="card bk-card"><div class="ch"><h3>' + ic(tab === "g" ? "box" : tab === "t" ? "home" : tab === "r" ? "undo" : "layers") + (tab === "g" ? "Buku Stok Gudang" : tab === "t" ? "Buku Stok Toko" : tab === "r" ? "Buku Gudang Retur" : "Buku Stok Etalase") + "</h3>" + nav + '</div><p class="hint" style="margin:-4px 0 12px">' + how + "</p>" + (function () { var lg = bkTagLegend(tab); return lg.top + bkGrid(tab) + lg.list; })() + "</div>" + pdPanel();
+      return head + tabs + miss + '<div class="card bk-card"><div class="ch"><h3>' + ic(tab === "g" ? "box" : tab === "t" ? "home" : tab === "r" ? "undo" : "layers") + (tab === "g" ? "Buku Stok Gudang" : tab === "t" ? "Buku Stok Toko" : tab === "r" ? "Buku Gudang Retur" : "Buku Stok Etalase") + "</h3>" + nav + '</div><p class="hint" style="margin:-4px 0 12px">' + how + "</p>" + (function () { var lg = bkTagLegend(tab); return (tab === "t" ? '<div class="gr-b" style="margin-bottom:12px">' + btn("Isi stok toko langsung", "isiAwal", "t", "ghost", "plus") + "</div>" : "") + lg.top + bkGrid(tab) + lg.list; })() + "</div>" + pdPanel();
     }
     var sys = sysAt(D), rows = fzRows(D, sys), flt = ST.fzf || "all";
     var chk = rows.filter(function (r) { return r.has; }), ok = chk.filter(function (r) { return r.diff === 0; }).length, bad = chk.length - ok, sel = chk.reduce(function (s, r) { return s + Math.abs(r.diff); }, 0);
