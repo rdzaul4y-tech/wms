@@ -1081,6 +1081,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
       var L = acc.labels[acc.labels.length - 1];
       if (!L.resi) acc.warns.push("Halaman " + pageNo + ": No Resi tidak terbaca.");
       if (!L.order) acc.warns.push("Halaman " + pageNo + ": No Pesanan tidak terbaca.");
+      else if (p.plat === "Shopee" && /^\d{6}[A-Z0-9]+$/.test(L.order) && L.order.length < 14) acc.warns.push("Halaman " + pageNo + ": No Pesanan terbaca tidak lengkap (" + L.order + "). Stok tetap terpotong benar; nomornya dilengkapi otomatis saat Cocokkan Laporan.");
       if (!rows.length) acc.warns.push("Halaman " + pageNo + ": tabel produk tidak terbaca.");
       if (bad) acc.warns.push("Halaman " + pageNo + ": ada Qty yang tidak terbaca (dihitung 0).");
       rows.forEach(function (r) { if (p.plat === "Shopee" && !/\d/.test(r.variasi || "") && R.variationProducts.some(function (x) { var a = ck(x), b = ck(r.name); return b.length >= 12 && (a.indexOf(b) === 0 || b.indexOf(a) === 0); })) acc.warns.push("Halaman " + pageNo + " (" + (L.order || L.resi) + "): variasi \"Beli N pcs\" untuk " + r.name + " tidak terbaca, dihitung " + r.qty + " pcs. Cek resinya."); });
@@ -4381,7 +4382,7 @@ var GS_SCHEMA = (function () {
   // "pasti" = nomor pesanannya tertulis di catatan; "mungkin" = barang dan jumlahnya sama, tanggalnya berdekatan, tapi tanpa nomor pesanan
   function ckManual(no, ops) {
     var need = {}; ops.forEach(function (o) { need[o.pid] = (need[o.pid] || 0) + o.qty; }); var ids = Object.keys(need).filter(function (k) { return need[k] > 0; }); if (!ids.length) return null;
-    var M = DB.trx.filter(function (t) { return (t.type === "retur" || t.type === "adj") && t.qty > 0 && need[t.pid]; }), tx = function (t) { return (t.ref || "") + " " + (t.note || ""); };
+    var M = DB.trx.filter(function (t) { return (t.type === "retur" || t.type === "adj") && t.qty > 0 && need[t.pid] && !/dobel potong/i.test(t.note || ""); }), tx = function (t) { return (t.ref || "") + " " + (t.note || ""); };
     var kena = M.filter(function (t) { return tx(t).indexOf(no) >= 0; });
     if (ids.every(function (k) { return kena.filter(function (t) { return t.pid === k; }).reduce(function (a, t) { return a + t.qty; }, 0) >= need[k]; })) return { pasti: 1, t: kena[0] };
     var d = ops[0].date, a = addDay(d, -7), z = addDay(d, 7), m = [];
@@ -4407,6 +4408,15 @@ var GS_SCHEMA = (function () {
       });
     });
     (DB.ckAdj || []).forEach(function (a) { addP(a.plat, a.no, a.date, a.pid, a.qty); });
+    // koreksi "Dobel potong <nomor>" dari menu Keluar Non-Penjualan mengurangi yang terpotong untuk pesanan itu
+    DB.trx.forEach(function (t) { var m = t.type === "adj" && t.qty > 0 && /dobel potong\s+([A-Z0-9]{10,20})/i.exec(t.note || ""); if (m) addP(/^\d+$/.test(m[1]) ? "tiktok" : "shopee", m[1].toUpperCase(), t.date, t.pid, -t.qty); });
+    // nomor pesanan yang terbaca tidak lengkap di resi (mis. 261222GRSY8B) digabung ke nomor lengkap di laporan (261222GRSY8BW5)
+    var lens = Object.keys(L);
+    Object.keys(P).forEach(function (no) {
+      if (L[no] || no.length < 10 || no.length >= (P[no].plat === "shopee" ? 14 : 17)) return;
+      var c = lens.filter(function (x) { return x.indexOf(no) === 0 && L[x].plat === P[no].plat; }); if (c.length !== 1) return;
+      var src = P[no]; delete P[no]; Object.keys(src.bd).forEach(function (d) { Object.keys(src.bd[d]).forEach(function (pid) { addP(src.plat, c[0], d, pid, src.bd[d][pid]); }); }); P[c[0]].pot = no;
+    });
     Object.keys(P).forEach(function (no) {
       var o = P[no], it = {}, dates = [];
       Object.keys(o.bd).forEach(function (d) { var nz = 0; Object.keys(o.bd[d]).forEach(function (pid) { var q = o.bd[d][pid]; if (q) { nz = 1; it[pid] = (it[pid] || 0) + q; } }); if (nz) dates.push(d); });
