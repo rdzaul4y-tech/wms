@@ -1070,6 +1070,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     var hasLabel = !!(p.resi || p.order) && p.anchors >= 1;
     if (p.anchors > 1) { acc.warns.push("Halaman " + pageNo + " berisi " + p.anchors + " label. Format ini belum didukung, halaman dilewati."); acc.skipped++; return; }
     var rows = p.table.filter(function (r) { return !r._bad; }), bad = p.table.some(function (r) { return r._bad; });
+    rows.forEach(function (r) { r.name = namaLama(r.name, r.sku); });
     if (hasLabel) {
       acc.labels.push({ page: pageNo, resi: p.resi, order: p.order, batas: p.batas, berat: p.berat, cod: p.cod, sortir: p.sortir, plat: p.plat, kurir: p.kurir, items: rows });
       var L = acc.labels[acc.labels.length - 1];
@@ -2119,7 +2120,151 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
   }
   function loadRules() { try { if (DB.rules) R = DB.rules; rebuildRX(); } catch (e) { R = JSON.parse(R0); rebuildRX(); } }
   loadRules();
+  // Nama baru dengan kata kunci (file 23 Des 2026): [nama lama, nama Shopee baru, nama TikTok baru, ID produk Shopee]
+  var NAMA_BARU = [
+    ["Akram - Kurma Bam Mazafati Premium Organic High Quality 550 g", "Kurma Bam Mazafati Akram 550g Original Premium Import Iran Kurma Basah Tekstur Lembut Manis Legit", "Kurma Bam Mazafati Akram 550g Original Premium", "27644641374"],
+    ["Akram - Kurma Bam Mazafati Premium Organic High Quality 550g x 12 (1 dus)", "Kurma Bam Mazafati Akram 550g 1 Dus Isi 12 Pcs Original Premium Import Iran Grosir Kurma Basah Lembut Manis", "Kurma Bam Mazafati Akram 550g 1 Dus Isi 12 Pcs Original Premium Grosir", "46263618922"],
+    ["Akram Kurma Tangkai Tunisia 500 g", "Kurma Tangkai Tunisia Akram 500g Original Premium Import Kurma Madu Manis Alami Tekstur Kenyal", "Kurma Tangkai Tunisia Akram 500g Original Premium", "45955342105"],
+    ["Akram Kurma Tangkai Tunisia 500 g - (1 dus)", "Kurma Tangkai Tunisia Akram 500g 1 Dus Grosir Original Premium Import Kurma Madu Manis Alami", "Kurma Tangkai Tunisia Akram 500g 1 Dus Grosir Original Premium", "48206106224"],
+    ["Akram Kurma Tunisia Madu 5 kg", "Kurma Tunisia Madu Akram 5kg Grosir Kiloan Original Premium Import Manis Alami Tekstur Kenyal", "Kurma Tunisia Madu Akram 5kg Grosir Kiloan Original Premium", "43728376535"],
+    ["Bundel Kurma Akram Hemat (khalas 200&golden200&snack 21)", "Kurma Bundel Hemat Akram Khalas 200g Golden Dates 200g Snack Pack 21g Original Premium Import", "Kurma Bundel Hemat Akram Khalas 200g Golden Dates 200g Snack Pack 21g Original Premium", "54909662309"],
+    ["Bundel Kurma Delight Date Crown", "Kurma Bundel Delight Date Crown Paket Hemat UAE Original Premium Import Hampers Hadiah", "Kurma Bundel Delight Date Crown Paket Hemat Original Premium", "16481988828"],
+    ["Date Crown Kurma Khalas (1kg) dari UAE in Box", "Kurma Khalas Date Crown 1kg UAE Original Premium Import Arab Kemasan Box Manis Legit Lembut Kenyal", "Kurma Khalas Date Crown 1kg Kemasan Box Original Premium", "7616869514"],
+    ["Date Crown Kurma Khalas (250g) dari UAE in Thermo Pack", "Kurma Khalas Date Crown 250g UAE Original Premium Import Thermo Pack Manis Legit Tekstur Lembut Kenyal", "Kurma Khalas Date Crown 250g Thermo Pack Original Premium", "7916869528"],
+    ["Date Crown Kurma Khenaizi (1kg) dari UAE in Box", "Kurma Khenaizi Date Crown 1kg UAE Original Premium Import Arab Kemasan Box Manis Legit Tekstur Lembut", "Kurma Khenaizi Date Crown 1kg Kemasan Box Original Premium", "7816869527"],
+    ["Date Crown Kurma Khenaizi (250g) dari UAE in Pouch", "Kurma Khenaizi Date Crown 250g Pouch UAE Original Premium Import Arab Manis Legit Tekstur Lembut Kenyal", "Kurma Khenaizi Date Crown 250g Pouch Original Premium", "7916869578"],
+    ["Date Crown Kurma Khenaizi (500Gr) dari UAE", "Kurma Khenaizi Date Crown 500g UAE Original Premium Import Arab Manis Legit Tekstur Lembut", "Kurma Khenaizi Date Crown 500g Original Premium", "9545649860"],
+    ["Date Crown Kurma Lulu (1kg) dari UAE in Box", "Kurma Lulu Date Crown 1kg UAE Original Premium Import Arab Kemasan Box Manis Legit Tekstur Lembut Kenyal", "Kurma Lulu Date Crown 1kg Kemasan Box Original Premium", "7616869544"],
+    ["Date Crown Promo Bundling Ceria", "Kurma Promo Bundling Ceria Date Crown Paket Hemat UAE Original Premium Import", "Kurma Promo Bundling Ceria Date Crown Paket Hemat Original Premium", "26907964536"],
+    ["Jericho Kurma Medjoul Jumbo 250 Gr", "Kurma Medjoul Jericho Jumbo 250g Original Premium Import Kurma Medjool Besar Lembut Manis Legit", "Kurma Medjoul Jericho Jumbo 250g Original Premium", "9732388823"],
+    ["Jericho Kurma Medjoul Jumbo 500 Gr", "Kurma Medjoul Jericho Jumbo 500g Original Premium Import Kurma Medjool Besar Tekstur Lembut Manis Legit", "Kurma Medjoul Jericho Jumbo 500g Original Premium", "9533733560"],
+    ["Jericho Kurma Medjoul Jumbo 5Kg", "Kurma Medjoul Jericho Jumbo 5kg Grosir Original Premium Import Kurma Medjool Besar Lembut", "Kurma Medjoul Jericho Jumbo 5kg Grosir Original Premium", "9032404810"],
+    ["Jericho Kurma Medjoul Large 1Kg", "Kurma Medjoul Jericho Large 1kg Original Premium Import Kurma Medjool Tekstur Lembut Manis Legit", "Kurma Medjoul Jericho Large 1kg Original Premium", "3023128005"],
+    ["Kacang almond roasted panggang 500 gr", "Kacang Almond Panggang 500g Roasted Almond Premium Gurih Renyah Camilan Sehat Topping Kue", "", "18768475699"],
+    ["Kacang Arab Roasted Gram 1 kg matang | Camilan Sehat dan Lezat", "Kacang Arab Roasted Gram 1kg Matang Siap Makan Chickpea Panggang Gurih Camilan Sehat", "", "26507320466"],
+    ["Kacang Arab Roasted Gram 10 kg matang (1 dus)", "Kacang Arab Roasted Gram 10kg 1 Dus Matang Grosir Chickpea Panggang Gurih Siap Makan", "", "43317289799"],
+    ["Kacang pistachio panggang roasted 500 gr", "Kacang Pistachio Panggang 500g Roasted Pistachio Premium Gurih Renyah Camilan Sehat", "", "21868473703"],
+    ["Kacang Tanah Kupas Blue Ribbon uk 25/29", "Kacang Tanah Kupas Blue Ribbon Ukuran 25/29 Jumbo Kualitas Premium untuk Camilan dan Masakan", "", "45372406200"],
+    ["Kacang Tanah Kupas Blue Ribbon uk 61/71", "Kacang Tanah Kupas Blue Ribbon Ukuran 61/71 Kualitas Premium untuk Bumbu dan Camilan", "", "47672400575"],
+    ["Kismis Akram Sultana Raisin Hitam 10 Kg", "Kismis Akram Sultana Raisin Hitam 10kg Grosir Kiloan Original Manis Kenyal untuk Bahan Kue", "Kismis Akram Sultana Raisin Hitam 10kg Grosir Kiloan Original", "52505402107"],
+    ["Kismis California Jumbo Golden Raisin 250g", "Kismis California Jumbo Golden Raisin 250g Kismis Kuning Premium Manis Kenyal", "", "46752021060"],
+    ["Kismis Golden Raisin Jumbo Mount Logan 10 kg", "Kismis Golden Raisin Jumbo Mount Logan 10kg Grosir Kiloan Kismis Kuning Premium Manis", "", "26503603009"],
+    ["Kismis Hitam Sultana 250 g", "Kismis Hitam Sultana 250g Original Premium Black Raisin Manis Kenyal untuk Camilan dan Topping Kue", "Kismis Hitam Sultana 250g Original Premium", "47502021671"],
+    ["Kismis Lion Dark Raisin 1 kg", "Kismis Lion Dark Raisin 1kg Original Kismis Hitam Premium Manis Kenyal untuk Bahan Kue", "Kismis Lion Dark Raisin 1kg Original", "28850609579"],
+    ["Kismis Lion Jumbo 1 kg", "Kismis Lion Jumbo 1kg Original Premium Raisin Manis Kenyal untuk Camilan dan Bahan Kue", "Kismis Lion Jumbo 1kg Original Premium", "17929346976"],
+    ["Kismis Lion Jumbo Golden Raisin California USA 1 kg", "Kismis Lion Jumbo Golden Raisin California USA 1kg Original Kismis Kuning Premium Manis Kenyal", "Kismis Lion Jumbo Golden Raisin California USA 1kg Original", "28150412122"],
+    ["Kismis Simin Golden Raisin 10 kg", "Kismis Simin Golden Raisin 10kg Grosir Kiloan Kismis Kuning Premium Manis untuk Bahan Kue", "", "29783604713"],
+    ["Kismis Simin Golden Raisin 250g", "Kismis Simin Golden Raisin 250g Kismis Kuning Premium Manis Kenyal untuk Camilan dan Topping Kue", "", "29128646006"],
+    ["Kurma Ajwa Akram 500 gram", "Kurma Ajwa Akram 500g Original Premium Import Kurma Nabi Tekstur Lembut Kenyal Manis Pas", "Kurma Ajwa Akram 500g Original Premium", "23844072566"],
+    ["Kurma Ajwa Aliat Taibah 3 kg", "Kurma Ajwa Aliat Taibah 3kg Original Premium Import Kurma Nabi Tekstur Lembut Kenyal Manis Pas", "Kurma Ajwa Aliat Taibah 3kg Original Premium", "25791514427"],
+    ["Kurma Ajwa Date Crown 200 g", "Kurma Ajwa Date Crown 200g Original Premium Import Kurma Nabi Tekstur Lembut Kenyal Manis Pas", "Kurma Ajwa Date Crown 200g Original Premium", "24862372467"],
+    ["Kurma Ajwa Date Crown 3 kg", "Kurma Ajwa Date Crown 3kg Original Premium Import Kurma Nabi Tekstur Lembut Kenyal Manis Pas", "Kurma Ajwa Date Crown 3kg Original Premium", "24062372449"],
+    ["Kurma Ajwa Siafa Regular 5kg", "Kurma Ajwa Siafa Regular 5kg Grosir Original Premium Import Kurma Nabi Lembut Kenyal", "Kurma Ajwa Siafa Regular 5kg Grosir Original Premium", "14687892489"],
+    ["Kurma Ajwa Siafa Small 5kg", "Kurma Ajwa Siafa Small 5kg Grosir Original Premium Import Kurma Nabi Lembut Kenyal", "Kurma Ajwa Siafa Small 5kg Grosir Original Premium", "18012368260"],
+    ["Kurma Akram Golden Dates 200 g", "Kurma Golden Dates Akram 200g Original Premium Import Manis Legit Tekstur Lembut Kemasan Praktis", "Kurma Golden Dates Akram 200g Original Premium", "29725890140"],
+    ["Kurma Akram Khalas 5 kg Box", "Kurma Khalas Akram 5kg Box Original Premium Import Grosir Manis Legit Tekstur Lembut Kenyal", "Kurma Khalas Akram 5kg Box Original Premium Grosir", "24832668381"],
+    ["Kurma Akram Khenaizi 5 kg", "Kurma Khenaizi Akram 5kg Original Premium Import Grosir Manis Legit Tekstur Lembut untuk Reseller", "Kurma Khenaizi Akram 5kg Original Premium Grosir", "55012339807"],
+    ["Kurma Akram Lulu Dates 5 kg", "Kurma Lulu Dates Akram 5kg Original Premium Import Grosir Manis Legit Tekstur Lembut Kenyal", "Kurma Lulu Dates Akram 5kg Original Premium Grosir", "56360296367"],
+    ["Kurma Akram Snack Pack isi 3 (1 dus/100pcs)", "Kurma Snack Pack Akram Isi 3 1 Dus 100 Pcs Grosir Original Import Kurma Mini untuk Hampers dan Takjil", "Kurma Snack Pack Akram Isi 3 1 Dus 100 Pcs Grosir Original", "55256994150"],
+    ["Kurma Akram Whole Dates Snack Pack", "Kurma Whole Dates Akram Snack Pack Original Premium Import Kurma Kemasan Kecil Praktis Manis Legit", "Kurma Whole Dates Akram Snack Pack Original Premium", "29774552723"],
+    ["Kurma Akram Whole Dates Snack Pack (1 PACK)", "Kurma Whole Dates Akram Snack Pack 1 Pcs Original Import Kurma Mini Praktis Manis untuk Takjil", "Kurma Whole Dates Akram Snack Pack 1 Pcs Original", "26628733315"],
+    ["Kurma Akram Whole Dates Snack Pack isi 3", "Kurma Whole Dates Akram Snack Pack Isi 3 Original Premium Import Kurma Mini Praktis untuk Takjil", "Kurma Whole Dates Akram Snack Pack Isi 3 Original Premium", "42980438542"],
+    ["Kurma Arabian Golden Date 5 kg", "Kurma Arabian Golden Date 5kg Grosir Original Premium Import Arab Manis Legit untuk Reseller", "Kurma Arabian Golden Date 5kg Grosir Original Premium", "24706512638"],
+    ["Kurma Date Crown Arabian Golden Date 700 g", "Kurma Arabian Golden Date 700g Date Crown UAE Original Premium Import Arab Manis Legit", "Kurma Arabian Golden Date 700g Date Crown Original Premium", "15798556860"],
+    ["Kurma Date Crown Khalas 1 kg - 1 Dus (isi 10 pcs)", "Kurma Khalas Date Crown 1kg 1 Dus Isi 10 Pcs UAE Original Premium Import Arab Grosir Lembut Manis", "Kurma Khalas Date Crown 1kg 1 Dus Isi 10 Pcs Original Premium Grosir", "14091696885"],
+    ["Kurma Date Crown Khalas 1 kg TB", "Kurma Khalas Date Crown 1kg TB UAE Original Premium Import Arab Manis Legit Tekstur Lembut", "Kurma Khalas Date Crown 1kg TB Original Premium", "12399458953"],
+    ["Kurma Date Crown Khalas 1 kg TB - 1 Dus (isi 10 pcs)", "Kurma Khalas Date Crown 1kg TB 1 Dus Isi 10 Pcs UAE Original Premium Import Grosir Manis Legit", "Kurma Khalas Date Crown 1kg TB 1 Dus Isi 10 Pcs Original Premium Grosir", "24578132069"],
+    ["Kurma Date Crown Khalas 5 kg", "Kurma Khalas Date Crown 5kg UAE Original Premium Import Arab Grosir Manis Legit Lembut Kenyal", "Kurma Khalas Date Crown 5kg Original Premium Grosir", "13581023550"],
+    ["Kurma Date Crown Khalas Thermo 1 kg", "Kurma Khalas Date Crown 1kg Thermo Pack UAE Original Premium Import Arab Manis Legit Lembut Kenyal", "Kurma Khalas Date Crown 1kg Thermo Pack Original Premium", "16174833322"],
+    ["Kurma Date Crown Khalas Thermo 1 kg - 1 Dus", "Kurma Khalas Date Crown 1kg Thermo Pack 1 Dus UAE Original Premium Import Grosir Manis Legit", "Kurma Khalas Date Crown 1kg Thermo Pack 1 Dus Original Premium Grosir", "25420779753"],
+    ["Kurma Date Crown Khalas Thermo 250 gr - 1 Dus (isi 40 pcs)", "Kurma Khalas Date Crown 250g 1 Dus Isi 40 Pcs UAE Original Premium Import Thermo Pack Grosir Manis Legit Lembut", "Kurma Khalas Date Crown 250g 1 Dus Isi 40 Pcs Thermo Pack Original Premium Grosir", "24828129480"],
+    ["Kurma Date Crown Khalas Thermo 500 gr", "Kurma Khalas Date Crown 500g Thermo Pack UAE Original Premium Import Arab Manis Legit Lembut Kenyal", "Kurma Khalas Date Crown 500g Thermo Pack Original Premium", "20111521599"],
+    ["Kurma Date Crown Khalas Thermo 500 gr - 1 Dus (isi 16 pcs)", "Kurma Khalas Date Crown 500g Thermo Pack 1 Dus Isi 16 Pcs UAE Original Import Grosir Manis Legit", "Kurma Khalas Date Crown 500g Thermo Pack 1 Dus Isi 16 Pcs Original Grosir", "24128124591"],
+    ["Kurma Date Crown Khenaizi 1 kg - 1 Dus (isi 10 pcs)", "Kurma Khenaizi Date Crown 1kg 1 Dus Isi 10 Pcs UAE Original Premium Import Grosir Manis Legit Lembut", "Kurma Khenaizi Date Crown 1kg 1 Dus Isi 10 Pcs Original Premium Grosir", "19537902057"],
+    ["Kurma Date Crown Khenaizi 250 gr - 1 Dus (isi 20 pcs)", "Kurma Khenaizi Date Crown 250g 1 Dus Isi 20 Pcs UAE Original Premium Import Grosir Manis Legit Lembut", "Kurma Khenaizi Date Crown 250g 1 Dus Isi 20 Pcs Original Premium Grosir", "24828086580"],
+    ["Kurma Date Crown Khenaizi 5 kg", "Kurma Khenaizi Date Crown 5kg UAE Original Premium Import Arab Grosir Manis Legit Tekstur Lembut", "Kurma Khenaizi Date Crown 5kg Original Premium Grosir", "17719983478"],
+    ["Kurma Date Crown Khenaizi 500 gr - 1 Dus (isi 14 pcs)", "Kurma Khenaizi Date Crown 500g 1 Dus Isi 14 Pcs UAE Original Premium Import Grosir Manis Legit", "Kurma Khenaizi Date Crown 500g 1 Dus Isi 14 Pcs Original Premium Grosir", "13297978363"],
+    ["Kurma Date Crown Khenaizi 500 gr BOX", "Kurma Khenaizi Date Crown 500g Box UAE Original Premium Import Arab Manis Legit Tekstur Lembut", "Kurma Khenaizi Date Crown 500g Box Original Premium", "23768002787"],
+    ["Kurma Date Crown Khenaizi 500 gr BOX - 1 Dus", "Kurma Khenaizi Date Crown 500g Box 1 Dus UAE Original Premium Import Arab Grosir Manis Legit", "Kurma Khenaizi Date Crown 500g Box 1 Dus Original Premium Grosir", "28475124493"],
+    ["Kurma Date Crown Khenaizi 500 gr Pillow", "Kurma Khenaizi Date Crown 500g Pillow Pack UAE Original Premium Import Arab Manis Legit Lembut", "Kurma Khenaizi Date Crown 500g Pillow Pack Original Premium", "21079811702"],
+    ["Kurma Date Crown Lulu (500Gr) dari UAE", "Kurma Lulu Date Crown 500g UAE Original Premium Import Arab Manis Legit Tekstur Lembut Kenyal", "Kurma Lulu Date Crown 500g Original Premium", "9145638988"],
+    ["Kurma Date Crown Lulu 1 kg - 1 Dus (isi 10 pcs)", "Kurma Lulu Date Crown 1kg 1 Dus Isi 10 Pcs UAE Original Premium Import Arab Grosir Manis Lembut", "Kurma Lulu Date Crown 1kg 1 Dus Isi 10 Pcs Original Premium Grosir", "21737898974"],
+    ["Kurma Date Crown Lulu 250 g - 1 Dus (isi 20 pcs)", "Kurma Lulu Date Crown 250g 1 Dus Isi 20 Pcs UAE Original Premium Import Arab Grosir Manis Legit Lembut", "Kurma Lulu Date Crown 250g 1 Dus Isi 20 Pcs Original Premium Grosir", "25928112254"],
+    ["Kurma Date Crown Lulu 400 gr Pillow", "Kurma Lulu Date Crown 400g Pillow Pack UAE Original Premium Import Arab Manis Legit Lembut", "Kurma Lulu Date Crown 400g Pillow Pack Original Premium", "21479806612"],
+    ["Kurma Date Crown Lulu 5 kg", "Kurma Lulu Date Crown 5kg UAE Original Premium Import Arab Grosir Manis Legit Lembut Kenyal", "Kurma Lulu Date Crown 5kg Original Premium Grosir", "11589267247"],
+    ["Kurma Date Crown Lulu 500 gr BOX", "Kurma Lulu Date Crown 500g Box UAE Original Premium Import Arab Manis Legit Tekstur Lembut Kenyal", "Kurma Lulu Date Crown 500g Box Original Premium", "19488771517"],
+    ["Kurma Date Crown Lulu 500 gr BOX - 1 Dus", "Kurma Lulu Date Crown 500g Box 1 Dus UAE Original Premium Import Arab Grosir Manis Legit Lembut", "Kurma Lulu Date Crown 500g Box 1 Dus Original Premium Grosir", "25928084257"],
+    ["Kurma Date Crown Lulu 500 gr POUCH - 1 Dus", "Kurma Lulu Date Crown 500g Pouch 1 Dus UAE Original Premium Import Arab Grosir Manis Legit Lembut", "Kurma Lulu Date Crown 500g Pouch 1 Dus Original Premium Grosir", "20237900048"],
+    ["Kurma Date Crown Medjool Jumbo 5 kg", "Kurma Medjool Date Crown Jumbo 5kg Original Premium Import Kurma Medjoul Besar Lembut Manis", "Kurma Medjool Date Crown Jumbo 5kg Original Premium", "14460956567"],
+    ["Kurma Date Crown Medjool Large 5 kg", "Kurma Medjool Date Crown Large 5kg Original Premium Import Kurma Medjoul Tekstur Lembut Manis", "Kurma Medjool Date Crown Large 5kg Original Premium", "18012364154"],
+    ["Kurma Date Crown Premium Emirates 500 gr - 1 Dus (isi 14 pcs)", "Kurma Premium Emirates Date Crown 500g 1 Dus Isi 14 Pcs UAE Original Import Grosir Manis Legit", "Kurma Premium Emirates Date Crown 500g 1 Dus Isi 14 Pcs Original Grosir", "21637896407"],
+    ["Kurma Date Crown Premium Emirates 500gr", "Kurma Premium Emirates Date Crown 500g UAE Original Import Arab Manis Legit Tekstur Lembut", "Kurma Premium Emirates Date Crown 500g Original", "5030464166"],
+    ["Kurma Date Crown Whole Dates Great Snack Pack", "Kurma Whole Dates Date Crown Great Snack Pack UAE Original Import Kemasan Kecil Praktis Manis", "Kurma Whole Dates Date Crown Great Snack Pack Original", "27307964074"],
+    ["Kurma Date Crown Whole Dates Great Snack Pack - 1 BOX", "Kurma Great Snack Pack Date Crown 1 Box Whole Dates UAE Original Import Kurma Praktis untuk Takjil", "Kurma Great Snack Pack Date Crown 1 Box Whole Dates Original", "28618369400"],
+    ["Kurma Deglet Nour Royal Palm 500G", "Kurma Deglet Nour Royal Palm 500g Original Premium Import Kurma Madu Manis Alami Tekstur Kenyal", "Kurma Deglet Nour Royal Palm 500g Original Premium", "8751282486"],
+    ["Kurma Emirates Gold Red Sayer Al Saad - 10 Kg", "Kurma Emirates Gold Red Sayer Al Saad 10kg Grosir Kiloan Original Import Manis untuk Reseller", "Kurma Emirates Gold Red Sayer Al Saad 10kg Grosir Kiloan Original", "22146518986"],
+    ["Kurma Khalas Akram 10 kg Box", "Kurma Khalas Akram 10kg Box Grosir Kiloan Original Premium Import Manis Legit Tekstur Lembut", "Kurma Khalas Akram 10kg Box Grosir Kiloan Original Premium", "26026855428"],
+    ["Kurma Khalas Akram 200 gram", "Kurma Khalas Akram 200g Original Premium Import Manis Legit Tekstur Lembut Kenyal Kemasan Praktis", "Kurma Khalas Akram 200g Original Premium", "28976437072"],
+    ["Kurma Khalas Al Saad 10 Kg", "Kurma Khalas Al Saad 10kg Grosir Kiloan Original Import Manis Legit Tekstur Lembut untuk Reseller", "Kurma Khalas Al Saad 10kg Grosir Kiloan Original", "18381272143"],
+    ["Kurma Khalas Date Crown 250 g Pouch", "Kurma Khalas Date Crown 250g Pouch UAE Original Premium Import Arab Manis Legit Lembut Kenyal", "Kurma Khalas Date Crown 250g Pouch Original Premium", "25167747195"],
+    ["Kurma khalas date crown 250 gr rigid", "Kurma Khalas Date Crown 250g Rigid Pack UAE Original Premium Import Arab Manis Legit Lembut", "Kurma Khalas Date Crown 250g Rigid Pack Original Premium", "22776940740"],
+    ["Kurma Khalas Date Crown 250g Pouch - 1 Dus (isi 20)", "Kurma Khalas Date Crown 250g Pouch 1 Dus Isi 20 Pcs UAE Original Premium Import Grosir Manis Lembut", "Kurma Khalas Date Crown 250g Pouch 1 Dus Isi 20 Pcs Original Premium Grosir", "26823650026"],
+    ["Kurma Khenaizi AKRAM 200 g Premium Original Tekstur Lembut Manis Legit", "Kurma Khenaizi Akram 200g Original Premium Import Manis Legit Tekstur Lembut Kemasan Praktis", "Kurma Khenaizi Akram 200g Original Premium", "46423444441"],
+    ["Kurma Lulu Akram 200 g - Premium Original Tekstur Lembut Manis Legit", "Kurma Lulu Akram 200g Original Premium Import Manis Legit Tekstur Lembut Kemasan Praktis", "Kurma Lulu Akram 200g Original Premium", "50773443105"],
+    ["Kurma Lulu Date Crown 250g", "Kurma Lulu Date Crown 250g Original Premium Import Arab Manis Legit Tekstur Lembut Kenyal", "Kurma Lulu Date Crown 250g Original Premium", "21883098648"],
+    ["Kurma Masafii Dabbas 500 gr", "Kurma Dabbas Masafii 500g UAE Original Premium Import Arab Manis Legit Tekstur Lembut", "Kurma Dabbas Masafii 500g Original Premium", "21744012778"],
+    ["Kurma Masafii Premium Emirates 500 gr", "Kurma Premium Emirates Masafii 500g UAE Original Import Arab Manis Legit Tekstur Lembut", "Kurma Premium Emirates Masafii 500g Original", "15492512349"],
+    ["Kurma Masafii Rabbe 500 gr", "Kurma Rabbe Masafii 500g UAE Original Premium Import Arab Manis Legit Tekstur Lembut", "Kurma Rabbe Masafii 500g Original Premium", "20744014211"],
+    ["Kurma Medjoul Jericho 1 kg Jumbo", "Kurma Medjoul Jericho 1kg Jumbo Original Premium Import Kurma Medjool Besar Lembut Manis Legit", "Kurma Medjoul Jericho 1kg Jumbo Original Premium", "21387464642"],
+    ["Kurma Medjoul Jericho 2 kg Jumbo", "Kurma Medjoul Jericho 2kg Jumbo Original Premium Import Kurma Medjool Besar Lembut Manis Legit", "Kurma Medjoul Jericho 2kg Jumbo Original Premium", "25370075163"],
+    ["Kurma Medjoul Jericho Large 5 kg", "Kurma Medjoul Jericho Large 5kg Grosir Original Premium Import Medjool Tekstur Lembut Manis", "Kurma Medjoul Jericho Large 5kg Grosir Original Premium", "19778345290"],
+    ["Kurma Medjoul Jericho Super Jumbo 5 kg", "Kurma Medjoul Jericho Super Jumbo 5kg Grosir Original Premium Import Medjool Besar Lembut", "Kurma Medjoul Jericho Super Jumbo 5kg Grosir Original Premium", "25069988646"],
+    ["Kurma Mesir Akram Egyptian Dates 10 kg", "Kurma Mesir Akram Egyptian Dates 10kg Grosir Kiloan Original Import Manis Legit untuk Reseller", "Kurma Mesir Akram Egyptian Dates 10kg Grosir Kiloan Original", "29626641163"],
+    ["Kurma Mesir Akram Egyptian Dates 5 kg", "Kurma Mesir Akram Egyptian Dates 5kg Grosir Original Import Manis Legit Cocok untuk Reseller", "Kurma Mesir Akram Egyptian Dates 5kg Grosir Original", "24041279467"],
+    ["Kurma Mesir Akram Golden Arabian Dates 500 g", "Kurma Mesir Akram Golden Arabian Dates 500g Original Premium Import Manis Legit", "Kurma Mesir Akram Golden Arabian Dates 500g Original Premium", "43519316973"],
+    ["Kurma Mesir Al Saad Egyptian Dates - 10 Kg", "Kurma Mesir Al Saad Egyptian Dates 10kg Grosir Kiloan Original Import Manis Legit untuk Stok dan Reseller", "Kurma Mesir Al Saad Egyptian Dates 10kg Grosir Kiloan Original", "28369766724"],
+    ["Kurma Mesir Al Waha 10 kg", "Kurma Mesir Al Waha 10kg Grosir Kiloan Original Import Manis Legit untuk Stok dan Reseller", "Kurma Mesir Al Waha 10kg Grosir Kiloan Original", "26074819871"],
+    ["Kurma Mesir Gizza Egyptian Dates 10 kg", "Kurma Mesir Gizza Egyptian Dates 10kg Grosir Kiloan Original Import Manis Legit untuk Reseller", "Kurma Mesir Gizza Egyptian Dates 10kg Grosir Kiloan Original", "51553219654"],
+    ["Kurma Mesir Goldates 10 Kg", "Kurma Mesir Goldates 10kg Grosir Kiloan Original Import Manis Legit untuk Reseller", "Kurma Mesir Goldates 10kg Grosir Kiloan Original", "25341549392"],
+    ["Kurma Mesir Golden Oasis 10 kg", "Kurma Mesir Golden Oasis 10kg Grosir Kiloan Original Import Manis Legit untuk Reseller", "Kurma Mesir Golden Oasis 10kg Grosir Kiloan Original", "27324726218"],
+    ["Kurma Naghal Al Saad - 10 Kg", "Kurma Naghal Al Saad 10kg Grosir Kiloan Original Import Manis Alami untuk Stok dan Reseller", "Kurma Naghal Al Saad 10kg Grosir Kiloan Original", "22572008893"],
+    ["Kurma Safawi Akram 500 gram", "Kurma Safawi Akram 500g Original Premium Import Kurma Hitam Tekstur Lembut Kenyal Manis Legit", "Kurma Safawi Akram 500g Original Premium", "21889897981"],
+    ["Kurma Safri Golden Oasis 10 kg", "Kurma Safri Golden Oasis 10kg Grosir Kiloan Original Import Manis Alami untuk Reseller", "Kurma Safri Golden Oasis 10kg Grosir Kiloan Original", "41437028006"],
+    ["Kurma Sukkari Akram 700 g", "Kurma Sukkari Akram 700g Original Premium Import Kurma Raja Super Manis Tekstur Lembut Renyah", "Kurma Sukkari Akram 700g Original Premium", "25506513345"],
+    ["Kurma Sukkary Akram 3 kg box", "Kurma Sukkary Akram 3kg Box Original Premium Import Kurma Sukari Super Manis Lembut", "Kurma Sukkary Akram 3kg Box Original Premium", "24097811190"],
+    ["Kurma Tangkai Tunisia Golden Pearl 250 gr", "Kurma Tangkai Tunisia Golden Pearl 250g Original Premium Import Kurma Madu Manis Alami Kenyal", "Kurma Tangkai Tunisia Golden Pearl 250g Original Premium", "24872296061"],
+    ["Kurma Tangkai Tunisia Palm Frutt 250 gr", "Kurma Tangkai Tunisia Palm Frutt 250g Original Premium Import Kurma Madu Manis Alami Kenyal", "Kurma Tangkai Tunisia Palm Frutt 250g Original Premium", "24671129433"],
+    ["Kurma Tangkai Tunisia Palm Frutt 250 gr - 1 dus", "Kurma Tangkai Tunisia Palm Frutt 250g 1 Dus Grosir Original Premium Import Kurma Madu Manis", "Kurma Tangkai Tunisia Palm Frutt 250g 1 Dus Grosir Original Premium", "25921292800"],
+    ["Kurma Tangkai Tunisia Palm Frutt 500 gr", "Kurma Tangkai Tunisia Palm Frutt 500g Original Premium Import Kurma Madu Manis Alami Tekstur Kenyal", "Kurma Tangkai Tunisia Palm Frutt 500g Original Premium", "25871152094"],
+    ["Kurma Tangkai Tunisia Royal Palm 4 kg", "Kurma Tangkai Tunisia Royal Palm 4kg Grosir Original Premium Import Kurma Madu Manis Alami", "Kurma Tangkai Tunisia Royal Palm 4kg Grosir Original Premium", "23269036430"],
+    ["Kurma Tangkai Tunisia Sunfruit 4 kg", "Kurma Tangkai Tunisia Sunfruit 4kg Grosir Original Premium Import Kurma Madu Manis Alami Kenyal", "Kurma Tangkai Tunisia Sunfruit 4kg Grosir Original Premium", "16194760418"],
+    ["Kurma Tangkai Tunisia Sunfruit 400 gr", "Kurma Tangkai Tunisia Sunfruit 400g Original Premium Import Kurma Madu Manis Alami Tekstur Kenyal", "Kurma Tangkai Tunisia Sunfruit 400g Original Premium", "25060878496"],
+    ["Kurma Tunisia Madu Palm Frutt 250 gr", "Kurma Tunisia Madu Palm Frutt 250g Original Premium Import Manis Alami Tekstur Kenyal", "Kurma Tunisia Madu Palm Frutt 250g Original Premium", "43759402433"],
+    ["Kurma Tunisia Madu Sunfruit 250 g", "Kurma Tunisia Madu Sunfruit 250g Original Premium Import Manis Alami Tekstur Kenyal", "Kurma Tunisia Madu Sunfruit 250g Original Premium", "27600432042"],
+    ["Kurma Tunisia Madu Sunfruit 5 kg", "Kurma Tunisia Madu Sunfruit 5kg Grosir Kiloan Original Premium Import Manis Alami Tekstur Kenyal", "Kurma Tunisia Madu Sunfruit 5kg Grosir Kiloan Original Premium", "22543551344"],
+    ["Kurma Tunisia Royal Palm 5 kg", "Kurma Tunisia Royal Palm 5kg Grosir Kiloan Original Premium Import Manis Alami Tekstur Kenyal", "Kurma Tunisia Royal Palm 5kg Grosir Kiloan Original Premium", "16018587841"],
+    ["Masafii Kurma Lulu (500g) dari UAE in Pouch", "Kurma Lulu Masafii 500g Pouch UAE Original Premium Import Arab Manis Legit Tekstur Lembut Kenyal", "Kurma Lulu Masafii 500g Pouch Original Premium", "4442096614"],
+    ["Paket Bundling Akram x Herbana", "Kurma Paket Bundling Akram x Herbana Hampers Original Premium Import Hadiah", "Kurma Paket Bundling Akram x Herbana Hampers Original Premium", "56706043557"],
+    ["Paket Bundling Kurma", "Kurma Paket Bundling Hemat Original Premium Import Hampers Hadiah Manis Legit", "Kurma Paket Bundling Hemat Original Premium", "53466723899"],
+    ["Paket Kurma Lulu Date Crown", "Kurma Lulu Date Crown Paket UAE Original Premium Import Arab Manis Legit Lembut Kenyal", "Kurma Lulu Date Crown Paket Original Premium", "17741902286"],
+    ["Promo Agustus All Kurma Merdeka", "Kurma Promo Merdeka Aneka Jenis Original Premium Import Manis Legit", "Kurma Promo Merdeka Aneka Jenis Original Premium", "22051415948"],
+    ["Sirup Kurma Date Crown (400g) 100% Natural", "Sirup Kurma Date Crown 400g 100% Natural UAE Original Import Pemanis untuk Minuman dan Roti", "Sirup Kurma Date Crown 400g 100% Natural Original", "5030459055"],
+    ["Sukkari Royal Palm Kurma Rutab 1 kg", "Kurma Sukkari Rutab Royal Palm 1kg Original Premium Import Kurma Muda Basah Super Manis Lembut", "Kurma Sukkari Rutab Royal Palm 1kg Original Premium", "4585852296"]
+  ];
+  var NBX = null;
+  // Nama baru di resi / laporan dikembalikan ke nama lama, supaya aturan dus, bundel, dan Master Barang tetap berlaku.
+  function namaLama(nm, sku) {
+    if (!NBX) { NBX = { n: {}, o: {}, i: {}, k: [] }; NAMA_BARU.forEach(function (x) { NBX.o[ck(x[0])] = 1; NBX.i[x[3]] = x[0]; [x[1], x[2]].forEach(function (y) { if (y) { NBX.n[ck(y)] = x[0]; NBX.k.push(ck(y)); } }); }); }
+    var k = ck(nm); if (!k) return nm; if (NBX.o[k]) return nm; if (NBX.n[k]) return NBX.n[k];
+    if (DB.products.some(function (p) { return ck(p.name) === k; }) || RX.cc[k] || RX.bc[k]) return nm;
+    // nama terpotong di label: hanya dipakai kalau semua yang cocok menunjuk ke satu produk
+    if (k.length >= 24) { var h = {}; NBX.k.forEach(function (y) { if (y.indexOf(k) === 0) h[NBX.n[y]] = 1; }); h = Object.keys(h); if (h.length === 1) return h[0]; }
+    // nama tidak dikenal (mis. diedit lagi), tapi ID produknya ada di label. Tidak dipakai kalau ada pemetaan manual untuk nama itu
+    var id = String(sku || "").trim(); if (NBX.i[id] && !DB.aliases.some(function (a) { return a.key === "n:" + nk(nm); })) return NBX.i[id];
+    return nm;
+  }
   function xform(prod, vr, qty) {
+    prod = namaLama(prod);
     var k = nk(prod), v = vr && !R.ignoreVariation.some(function (x) { return nk(x) === nk(vr); }) ? vr : "";
     var bb = RX.b[k] || RX.bc[ck(prod)], cc = RX.c[k] || RX.cc[ck(prod)];
     if (bb) return bb.map(function (t) { return { name: t.name, qty: t.mult * qty }; });
@@ -2132,7 +2277,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     a.qty += qty; pe.lines.push([order || "", name, qty]);
   }
   function match(plat, it) {
-    var ks = [it.sku ? "s:" + nk(it.sku) : "", "n:" + nk(it.name)], i, p;
+    it = { sku: it.sku, name: namaLama(it.name, it.sku) }; var ks = [it.sku ? "s:" + nk(it.sku) : "", "n:" + nk(it.name)], i, p;
     for (i = 0; i < 2; i++) if (ks[i]) { var a = DB.aliases.filter(function (x) { return x.plat === plat && x.key === ks[i]; })[0]; if (a && DB.products.some(function (x) { return x.id === a.pid; })) return a.pid; }
     for (i = 0; i < DB.products.length; i++) { p = DB.products[i]; if (it.sku && p.sku && nk(p.sku) === nk(it.sku)) return p.id; }
     for (i = 0; i < DB.products.length; i++) if (nk(DB.products[i].name) === nk(it.name)) return DB.products[i].id;
@@ -4510,6 +4655,7 @@ var GS_SCHEMA = (function () {
   });
   var _xf0 = xform;
   xform = function (prod, vr, qty) {
+    prod = namaLama(prod);
     if (vr) { var full = prod + " (" + vr + ")", c = KCONV[ck(full)] || RX.c[nk(full)] || RX.cc[ck(full)]; if (c) return [{ name: c.to, qty: c.mult * qty }]; }
     // Kelipatan "Beli N pcs" tetap berlaku walau nama produk di resi terpotong ke baris berikutnya
     var bm = vr && !/dus/i.test(vr) && /(?:beli|isi)\s*(\d+)\s*(?:pcs|pc|p)?\b/i.exec(vr);
