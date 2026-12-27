@@ -14,6 +14,15 @@ function ref(path) { return doc(fs, ...path.split("/")); }
 
 let canEdit = false;
 let editCb = null;
+// Peran akun: "pemilik", "penuh" (boleh mengubah semuanya), "stok" (hanya halaman stok), "lihat".
+// Editor stok ada di dua daftar pada config/users: emails (boleh menyimpan) dan stok (dibatasi).
+const PEMILIK = "90d48c79b6dc13c206f28e6a1e66767ee87b1f84f75df44507e71eae6ac5f7c0"; // sidik SHA-256 email pemilik
+async function peranDari(email, data) {
+  const e = String(email || "").toLowerCase();
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(e));
+  if ([...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("") === PEMILIK) return "pemilik";
+  return ((data && data.stok) || []).some((x) => String(x).toLowerCase() === e) ? "stok" : "penuh";
+}
 const viewOnly = () => Promise.reject(Object.assign(new Error("Mode lihat saja"), { code: "view-only" }));
 const db = Object.freeze({
   get canEdit() { return canEdit; },
@@ -79,6 +88,7 @@ onAuthStateChanged(auth, async (user) => {
     }
   }
   // Editor = pemilik atau email di config/users (hanya mereka yang boleh membaca dokumen itu).
+  let peran = "lihat";
   // Kalau internet putus saat memeriksa, pakai izin terakhir yang diketahui di perangkat ini, lalu diperiksa lagi saat online.
   const K = "gudang_izin_" + user.uid;
   const bar = () => {
@@ -91,14 +101,26 @@ onAuthStateChanged(auth, async (user) => {
     document.body.appendChild(b);
   };
   const izin = async () => {
-    try { await getDocFromServer(ref("config/users")); canEdit = true; }
+    try { const s = await getDocFromServer(ref("config/users")); peran = await peranDari(user.email, s.exists() ? s.data() : {}); }
     catch (e) {
-      if (e && e.code === "permission-denied") canEdit = false;
-      else { try { canEdit = localStorage.getItem(K) === "1"; } catch (x) { canEdit = false; } addEventListener("online", async () => { const w = canEdit; await izin(); if (w !== canEdit) { bar(); if (editCb) editCb(canEdit); } }, { once: true }); return; }
+      if (e && e.code === "permission-denied") peran = "lihat";
+      else {
+        try { const w = localStorage.getItem(K) || "0"; peran = w === "1" ? "penuh" : w === "0" ? "lihat" : w; } catch (x) { peran = "lihat"; }
+        canEdit = peran !== "lihat";
+        addEventListener("online", async () => { const w = peran; await izin(); if (w !== peran) location.reload(); }, { once: true });
+        return;
+      }
     }
-    try { localStorage.setItem(K, canEdit ? "1" : "0"); } catch (x) { /* abaikan */ }
+    canEdit = peran !== "lihat";
+    try { localStorage.setItem(K, canEdit ? peran : "0"); } catch (x) { /* abaikan */ }
   };
   await izin(); bar();
+  window.__akses = { peran, email: user.email };
+  // Kalau pemilik mengubah peran akun ini, halaman dimuat ulang supaya langsung berlaku.
+  if (canEdit) onSnapshot(ref("config/users"), async (s) => {
+    if (s.metadata.fromCache) return;
+    if (await peranDari(user.email, s.exists() ? s.data() : {}) !== peran) location.reload();
+  }, (e) => { if (e && e.code === "permission-denied") location.reload(); });
   gate.hidden = true; out.hidden = false; out.title = "Keluar (" + user.email + ")";
   if (!resolved) { resolved = true; window.__fbResolve(db); }
 });
