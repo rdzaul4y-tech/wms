@@ -903,6 +903,9 @@ table.bk{border-collapse:separate;border-spacing:0;font-size:.8rem;font-variant-
 .gr-0{display:flex;flex-direction:column;align-items:center;gap:6px;padding:38px 16px;color:var(--mut);text-align:center}.gr-0 b{color:var(--fg)}
 @media (max-width:640px){.gr-i{flex-wrap:wrap;gap:10px 12px}.gr-i .btn{flex:1 1 100%}.gr-h{gap:10px;padding:12px 0}.gr-t{min-width:74px;padding:5px 6px;font-size:.74rem}.gr-h .gr-n b{font-size:.92rem}}
 .bk input.bki{display:block;contain:strict}
+/* Akses akun */
+.ak-f{display:grid;grid-template-columns:2fr 1fr auto;gap:12px;align-items:end;margin-bottom:10px}.ak-f label{margin:0}.ak-r{flex:none;width:170px}.ak-r select{margin:0;font-size:.9rem}
+@media (max-width:640px){.ak-f{grid-template-columns:1fr}.ak-r{width:132px}}
 /* Riwayat keluar masuk */
 .rw-f{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;align-items:end}.rw-f label{margin:0}
 .rw-s.seg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:14px}.rw-s button{justify-content:center;width:100%}
@@ -4679,6 +4682,55 @@ var GS_SCHEMA = (function () {
     }
     return _xf0(prod, vr, qty);
   };
+
+  /* ================= Akses akun: pemilik mengatur siapa boleh apa ================= */
+  // Editor stok: hanya mencatat stok (barang keluar, hitung etalase, barang masuk). Halamannya di AK_HAL, dan tombol di AK_KUNCI tidak bisa dipakai.
+  var AK = { peran: "", email: "", db: null, data: null, err: "", busy: false }, AK_HAL = { fisik: 1, masuk: 1, non: 1, terkini: 1 };
+  var AK_KUNCI = ["addP", "editP", "editQ", "saveP", "delP", "upX", "impOk", "togPaste", "doPaste", "delAll", "minAuto", "bk", "rs", "gsx", "newp", "holdDel", "holdCut", "holdCutAll", "editB", "ebSave", "delB", "oSend", "saveA", "delA", "rSave", "rReset", "ckAll", "ckOne", "ckIgn", "ckRet", "kcAdd", "kcDel"];
+  var AK_L = { penuh: "Editor penuh", stok: "Editor stok" };
+  function akStok() { return AK.peran === "stok"; }
+  var _goAk = go; go = function (p) { if (akStok() && !AK_HAL[p]) { toast("Akun ini hanya untuk stok. Halaman itu tidak bisa dibuka.", "err"); return; } _goAk(p); };
+  var _cmdAk = cmdItems; cmdItems = function (q) { return _cmdAk(q).filter(function (x) { return !akStok() || !/^(Tambah barang baru|Simpan cadangan data)$/.test(x.t); }); };
+  function akTerapkan() { // dipanggil sekali setelah login diketahui
+    if (!akStok()) return;
+    var tutup = NAV.filter(function (n) { return n.length > 1 && !AK_HAL[n[0]]; }).map(function (n) { return n[0]; });
+    AK_KUNCI.forEach(function (k) { ACT[k] = function () { toast("Akun ini hanya untuk stok. Minta pemilik toko untuk perubahan ini.", "err"); }; });
+    for (var i = NAV.length - 1; i >= 0; i--) if (NAV[i].length > 1 ? !AK_HAL[NAV[i][0]] : !NAV[i + 1] || NAV[i + 1].length === 1) NAV.splice(i, 1);
+    NAVP.splice(0, NAVP.length); NAV.forEach(function (n) { if (n.length > 1) NAVP.push(n); });
+    var st = document.createElement("style"); st.textContent = AK_KUNCI.map(function (k) { return '[data-a="' + k + '"]'; }).concat(tutup.map(function (v) { return '[data-a="go"][data-v="' + v + '"]'; }), ['[data-a="fzT"][data-v="rek"]', '[data-a="fzT"][data-v="pw"]', '[data-a="pwGo"]', 'label[for="fzf"]', ".bkbox", "#tbBk"]).join(",") + "{display:none!important}.fz-tabs.seg button:first-child{grid-column:1/-1}"; document.head.appendChild(st);
+    ST.edit = null; ST.fzt = "cx"; ST.page = "fisik";
+  }
+  function akList() { var d = AK.data || {}, s = {}; (d.stok || []).forEach(function (e) { s[String(e).toLowerCase()] = 1; }); return (d.emails || []).map(function (e) { return { e: e, r: s[String(e).toLowerCase()] ? "stok" : "penuh" }; }).sort(function (a, b) { return a.e < b.e ? -1 : 1; }); }
+  function akSel(id, r, x) { return '<select ' + id + (x || "") + ">" + Object.keys(AK_L).map(function (k) { return '<option value="' + k + '"' + (k === r ? " selected" : "") + ">" + AK_L[k] + "</option>"; }).join("") + "</select>"; }
+  function akCard() {
+    if (AK.peran !== "pemilik") return "";
+    var l = akList(), dis = AK.busy ? " disabled" : "";
+    return '<div class="card"><h3>' + ic("user") + 'Akses Akun <span class="pill">' + l.length + '</span></h3><p class="hint" style="margin-bottom:14px"><b>Editor stok</b> hanya untuk mencatat stok: Cek Fisik (barang keluar, hitung etalase, pindah barang), Stok Masuk, Keluar Non-Penjualan, dan melihat Stok Terkini. <b>Editor penuh</b> bisa mengubah semuanya. Akun lain yang login hanya bisa melihat.</p>' +
+      '<div class="ak-f"><label>Email Google<input id="akE" type="email" inputmode="email" autocapitalize="none" autocomplete="off" placeholder="nama@gmail.com" data-k="akE" value="' + esc(ST.f.akE || "") + '"></label><label>Peran' + akSel('id="akR" data-k="akR"', ST.f.akR || "stok") + "</label>" + btn("Tambah Akun", "akAdd", null, "grad", "plus", dis) + "</div>" +
+      (AK.err ? note(esc(AK.err), "amb", "alert") : !AK.data ? '<p class="hint">Memuat daftar akun…</p>' : l.length ? l.map(function (x) { return '<div class="gr-h"><div class="gr-n"><b>' + esc(x.e) + '</b></div><div class="ak-r">' + akSel('data-ak="' + esc(x.e) + '"', x.r, dis + ' aria-label="Peran ' + esc(x.e) + '"') + "</div>" + btn("", "akDel", esc(x.e), "ghost icon", "trash", dis + ' aria-label="Hapus akses ' + esc(x.e) + '"') + "</div>"; }).join("") : '<p class="hint">Belum ada akun lain yang bisa mengedit.</p>') + "</div>";
+  }
+  function akSimpan(l, ok) {
+    if (AK.busy || !AK.data) return; AK.busy = true; render();
+    AK.db.doc("config/users").set(Object.assign({}, AK.data, { emails: l.map(function (x) { return x.e; }), stok: l.filter(function (x) { return x.r === "stok"; }).map(function (x) { return x.e; }) })).then(function () { AK.busy = false; ok(); render(); }, function () { AK.busy = false; render(); warn("Daftar akun gagal disimpan. Cek internet lalu coba lagi."); });
+  }
+  ACT.akAdd = function () {
+    var e = ($("akE").value || "").trim().toLowerCase(), r = $("akR").value === "penuh" ? "penuh" : "stok", l = akList();
+    if (!AK.data) { toast("Daftar akun belum dimuat", "err"); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { toast("Tulis alamat email Google yang lengkap", "err"); return; }
+    if (e === AK.email.toLowerCase()) { toast("Itu akun pemilik. Tidak perlu ditambahkan.", "info"); return; }
+    if (l.some(function (x) { return x.e.toLowerCase() === e; })) { toast("Email itu sudah ada di daftar", "err"); return; }
+    akSimpan(l.concat([{ e: e, r: r }]), function () { ST.f.akE = ""; toast(e + " ditambahkan sebagai " + AK_L[r]); });
+  };
+  ACT.akDel = function (v) { ask("Hapus akses " + v + "? Akun itu nanti hanya bisa melihat.", function () { akSimpan(akList().filter(function (x) { return x.e !== v; }), function () { toast("Akses " + v + " dihapus"); }); }); };
+  document.addEventListener("change", function (e) {
+    var v = e.target && e.target.dataset && e.target.dataset.ak; if (!v) return; var r = e.target.value;
+    akSimpan(akList().map(function (x) { return x.e === v ? { e: x.e, r: r } : x; }), function () { toast(v + " sekarang " + AK_L[r]); });
+  });
+  var _setAk = PAGES.set; PAGES.set = function () { var h = _setAk(), i = h.indexOf('<div class="two">'); return i < 0 ? h + akCard() : h.slice(0, i) + akCard() + h.slice(i); };
+  if (window.__fbReady) window.__fbReady.then(function (db) {
+    var a = window.__akses || {}; AK.peran = a.peran || ""; AK.email = a.email || ""; AK.db = db; akTerapkan(); render();
+    if (AK.peran === "pemilik") db.doc("config/users").onSnapshot(function (s) { AK.data = (s.exists && s.data()) || {}; AK.err = ""; if (ST.page === "set") render(); }, function () { AK.err = "Daftar akun tidak bisa dimuat."; if (ST.page === "set") render(); });
+  });
 
   /* ================= Riwayat keluar masuk barang: jam, jumlah, dari mana ke mana ================= */
   var RW_L = { g: "Gudang", e: "Etalase", t: "Toko", r: "Gudang Retur" }, RW_D = { Etalase: "e", Toko: "t" };

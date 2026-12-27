@@ -10,4 +10,4 @@ Aplikasi gudang + pesanan Shopee/TikTok (satu file `public/index.html`), memakai
 - `firestore.rules` — siapa yang boleh membaca/mengubah data.
 
 ## Menambah staf
-Firebase Console → Firestore → koleksi `config` → dokumen `users` → field `emails` (array) → tambahkan email Google staf.
+Login sebagai pemilik, lalu buka **Pengaturan & Alias → Akses Akun**. Daftarnya disimpan di Firestore `config/users`: `emails` (boleh menyimpan) dan `stok` (bagian dari `emails` yang dibatasi ke halaman stok).
