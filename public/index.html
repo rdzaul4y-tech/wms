@@ -904,7 +904,7 @@ table.bk{border-collapse:separate;border-spacing:0;font-size:.8rem;font-variant-
 @media (max-width:640px){.gr-i{flex-wrap:wrap;gap:10px 12px}.gr-i .btn{flex:1 1 100%}.gr-h{gap:10px;padding:12px 0}.gr-t{min-width:74px;padding:5px 6px;font-size:.74rem}.gr-h .gr-n b{font-size:.92rem}}
 .bk input.bki{display:block;contain:strict}
 /* Akses akun */
-.ak-f{display:grid;grid-template-columns:2fr 1fr auto;gap:12px;align-items:end;margin-bottom:10px}.ak-f label{margin:0}.ak-r{flex:none;width:170px}.ak-r select{margin:0}
+.ak-f{display:grid;grid-template-columns:2fr 1fr auto;gap:12px;align-items:end;margin-bottom:10px}.ak-f label{margin:0}.ak-r{flex:none;width:170px}.ak-r select{margin:0;font-size:.9rem}
 @media (max-width:640px){.ak-f{grid-template-columns:1fr}.ak-r{width:132px}}
 /* Riwayat keluar masuk */
 .rw-f{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;align-items:end}.rw-f label{margin:0}
@@ -4684,8 +4684,8 @@ var GS_SCHEMA = (function () {
   };
 
   /* ================= Akses akun: pemilik mengatur siapa boleh apa ================= */
-  // Editor stok: hanya halaman di AK_HAL, dan tombol di AK_KUNCI tidak bisa dipakai.
-  var AK = { peran: "", email: "", db: null, data: null, err: "", busy: false }, AK_HAL = { dash: 1, master: 1, terkini: 1, opname: 1, fisik: 1, kasir: 1, masuk: 1, non: 1, lap: 1 };
+  // Editor stok: hanya mencatat stok (barang keluar, hitung etalase, barang masuk). Halamannya di AK_HAL, dan tombol di AK_KUNCI tidak bisa dipakai.
+  var AK = { peran: "", email: "", db: null, data: null, err: "", busy: false }, AK_HAL = { fisik: 1, masuk: 1, non: 1, terkini: 1 };
   var AK_KUNCI = ["addP", "editP", "editQ", "saveP", "delP", "upX", "impOk", "togPaste", "doPaste", "delAll", "minAuto", "bk", "rs", "gsx", "newp", "holdDel", "holdCut", "holdCutAll", "editB", "ebSave", "delB", "oSend", "saveA", "delA", "rSave", "rReset", "ckAll", "ckOne", "ckIgn", "ckRet", "kcAdd", "kcDel"];
   var AK_L = { penuh: "Editor penuh", stok: "Editor stok" };
   function akStok() { return AK.peran === "stok"; }
@@ -4697,15 +4697,15 @@ var GS_SCHEMA = (function () {
     AK_KUNCI.forEach(function (k) { ACT[k] = function () { toast("Akun ini hanya untuk stok. Minta pemilik toko untuk perubahan ini.", "err"); }; });
     for (var i = NAV.length - 1; i >= 0; i--) if (NAV[i].length > 1 ? !AK_HAL[NAV[i][0]] : !NAV[i + 1] || NAV[i + 1].length === 1) NAV.splice(i, 1);
     NAVP.splice(0, NAVP.length); NAV.forEach(function (n) { if (n.length > 1) NAVP.push(n); });
-    var st = document.createElement("style"); st.textContent = AK_KUNCI.map(function (k) { return '[data-a="' + k + '"]'; }).concat(tutup.map(function (v) { return '[data-a="go"][data-v="' + v + '"]'; }), [".bkbox", "#tbBk"]).join(",") + "{display:none!important}"; document.head.appendChild(st);
-    ST.edit = null; if (!AK_HAL[ST.page]) ST.page = "dash";
+    var st = document.createElement("style"); st.textContent = AK_KUNCI.map(function (k) { return '[data-a="' + k + '"]'; }).concat(tutup.map(function (v) { return '[data-a="go"][data-v="' + v + '"]'; }), ['[data-a="fzT"][data-v="rek"]', '[data-a="fzT"][data-v="pw"]', '[data-a="pwGo"]', 'label[for="fzf"]', ".bkbox", "#tbBk"]).join(",") + "{display:none!important}.fz-tabs.seg button:first-child{grid-column:1/-1}"; document.head.appendChild(st);
+    ST.edit = null; ST.fzt = "cx"; ST.page = "fisik";
   }
   function akList() { var d = AK.data || {}, s = {}; (d.stok || []).forEach(function (e) { s[String(e).toLowerCase()] = 1; }); return (d.emails || []).map(function (e) { return { e: e, r: s[String(e).toLowerCase()] ? "stok" : "penuh" }; }).sort(function (a, b) { return a.e < b.e ? -1 : 1; }); }
   function akSel(id, r, x) { return '<select ' + id + (x || "") + ">" + Object.keys(AK_L).map(function (k) { return '<option value="' + k + '"' + (k === r ? " selected" : "") + ">" + AK_L[k] + "</option>"; }).join("") + "</select>"; }
   function akCard() {
     if (AK.peran !== "pemilik") return "";
     var l = akList(), dis = AK.busy ? " disabled" : "";
-    return '<div class="card"><h3>' + ic("user") + 'Akses Akun <span class="pill">' + l.length + '</span></h3><p class="hint" style="margin-bottom:14px"><b>Editor stok</b> hanya bisa memakai Stok Masuk, Keluar Non-Penjualan, Cek Fisik, Stok Opname, dan Kasir, serta melihat stok dan laporan. <b>Editor penuh</b> bisa mengubah semuanya. Akun lain yang login hanya bisa melihat.</p>' +
+    return '<div class="card"><h3>' + ic("user") + 'Akses Akun <span class="pill">' + l.length + '</span></h3><p class="hint" style="margin-bottom:14px"><b>Editor stok</b> hanya untuk mencatat stok: Cek Fisik (barang keluar, hitung etalase, pindah barang), Stok Masuk, Keluar Non-Penjualan, dan melihat Stok Terkini. <b>Editor penuh</b> bisa mengubah semuanya. Akun lain yang login hanya bisa melihat.</p>' +
       '<div class="ak-f"><label>Email Google<input id="akE" type="email" inputmode="email" autocapitalize="none" autocomplete="off" placeholder="nama@gmail.com" data-k="akE" value="' + esc(ST.f.akE || "") + '"></label><label>Peran' + akSel('id="akR" data-k="akR"', ST.f.akR || "stok") + "</label>" + btn("Tambah Akun", "akAdd", null, "grad", "plus", dis) + "</div>" +
       (AK.err ? note(esc(AK.err), "amb", "alert") : !AK.data ? '<p class="hint">Memuat daftar akun…</p>' : l.length ? l.map(function (x) { return '<div class="gr-h"><div class="gr-n"><b>' + esc(x.e) + '</b></div><div class="ak-r">' + akSel('data-ak="' + esc(x.e) + '"', x.r, dis + ' aria-label="Peran ' + esc(x.e) + '"') + "</div>" + btn("", "akDel", esc(x.e), "ghost icon", "trash", dis + ' aria-label="Hapus akses ' + esc(x.e) + '"') + "</div>"; }).join("") : '<p class="hint">Belum ada akun lain yang bisa mengedit.</p>') + "</div>";
   }
