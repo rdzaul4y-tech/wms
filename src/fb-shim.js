@@ -13,6 +13,15 @@ function snap(s) { return { exists: s.exists(), id: s.id, data: () => s.data() }
 function ref(path) { return doc(fs, ...path.split("/")); }
 
 let canEdit = false;
+// Peran akun: "pemilik", "penuh" (boleh mengubah semuanya), "stok" (hanya halaman stok), "lihat".
+// Editor stok ada di dua daftar pada config/users: emails (boleh menyimpan) dan stok (dibatasi).
+const PEMILIK = "90d48c79b6dc13c206f28e6a1e66767ee87b1f84f75df44507e71eae6ac5f7c0"; // sidik SHA-256 email pemilik
+async function peranDari(email, data) {
+  const e = String(email || "").toLowerCase();
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(e));
+  if ([...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("") === PEMILIK) return "pemilik";
+  return ((data && data.stok) || []).some((x) => String(x).toLowerCase() === e) ? "stok" : "penuh";
+}
 const viewOnly = () => Promise.reject(Object.assign(new Error("Mode lihat saja"), { code: "view-only" }));
 const db = Object.freeze({
   doc(path) {
@@ -61,7 +70,14 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
   // Editor = pemilik atau email di config/users (hanya mereka yang boleh membaca dokumen itu).
-  try { await getDoc(ref("config/users")); canEdit = true; } catch (e) { canEdit = false; }
+  let peran = "lihat";
+  try { const s = await getDoc(ref("config/users")); peran = await peranDari(user.email, s.exists() ? s.data() : {}); canEdit = true; } catch (e) { canEdit = false; }
+  window.__akses = { peran, email: user.email };
+  // Kalau pemilik mengubah peran akun ini, halaman dimuat ulang supaya langsung berlaku.
+  if (canEdit) onSnapshot(ref("config/users"), async (s) => {
+    if (s.metadata.fromCache) return;
+    if (await peranDari(user.email, s.exists() ? s.data() : {}) !== peran) location.reload();
+  }, (e) => { if (e && e.code === "permission-denied") location.reload(); });
   if (!canEdit) {
     const b = document.createElement("div");
     b.id = "view-only-bar";
