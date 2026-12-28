@@ -887,9 +887,12 @@ table.bk{border-collapse:separate;border-spacing:0;font-size:.8rem;font-variant-
 /* tombol judul & tab Cek Fisik sejajar */
 .ra .btn,.ra label.btn{margin:0}
 .ra{align-items:center}
-.fz-tabs.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.fz-tabs.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:100%}
 .fz-tabs.seg button{justify-content:center;width:100%}
-@media (max-width:860px){.fz-tabs.seg{grid-template-columns:repeat(2,minmax(0,1fr))}.fz-tabs.seg button:first-child{grid-column:1/-1}.ph .ra{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));width:100%}.ph .ra .btn{width:100%;justify-content:center}}
+.fz-tabs:has(+.fz-sub){margin-bottom:8px}
+.fz-sub.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;width:100%;margin-bottom:16px}
+.fz-sub.seg button{justify-content:center;width:100%;white-space:normal;line-height:1.25;text-align:center}
+@media (max-width:860px){.fz-tabs.seg button{flex-direction:column;gap:4px;padding:8px 2px;font-size:12px;white-space:normal;line-height:1.2}.fz-sub.seg button{padding:8px 4px;min-height:42px}.ph .ra{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));width:100%}.ph .ra .btn{width:100%;justify-content:center}}
 .ke-seg{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:6px}.ke-seg.n4{grid-template-columns:repeat(2,minmax(0,1fr))}.ke-seg.n5{grid-template-columns:repeat(2,minmax(0,1fr))}.ke-seg.n5 button:last-child{grid-column:1/-1}.ke-seg button{justify-content:center;width:100%}
 @media (min-width:1500px){.ke-seg.n4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .gr-b{display:flex;gap:8px;flex-wrap:wrap}
@@ -2566,7 +2569,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     delT: function (v) {
       var t = DB.trx.filter(function (x) { return x.id === v; })[0]; if (!t) return;
       var b = bal(); if ((b[t.pid] || 0) - t.qty < 0) { warn("Transaksi ini tidak bisa dihapus karena stok " + pName(t.pid) + " akan menjadi minus. Stoknya sudah terpakai untuk transaksi keluar."); return; }
-      if (t.ke === "r" && reIsi(t.pid) < t.qty) { warn("Barang retur ini sudah dipindahkan dari Gudang Retur. Batalkan dulu pemindahannya di Cek Fisik, tab Gudang Retur."); return; }
+      if (t.ke === "r" && reIsi(t.pid) < t.qty) { warn("Barang retur ini sudah dipindahkan dari Gudang Retur. Batalkan dulu pemindahannya di Cek Fisik, Buku Stok lalu Retur."); return; }
       ask("Hapus transaksi " + TL[t.type] + " " + pName(t.pid) + " (+" + t.qty + ")? Stok akan dikurangi kembali.", function () { reTaruh(t, ""); DB.trx = DB.trx.filter(function (x) { return x.id !== v; }); save(); render(); toast("Transaksi dihapus"); }, null, "Hapus transaksi?");
     },
     saveNon: function () {
@@ -3748,7 +3751,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     bk(); var tab = ST.fzt || "cmp", dates = fzDates(), D = ST.fzd || dates[dates.length - 1] || today();
     var head = hd("Cek Fisik Gudang &amp; Etalase", "Buku stok gudang dan etalase seperti Excel Anda, lalu dibandingkan dengan stok sistem. Angka di sini <b>tidak mengubah</b> stok sistem.",
       btn("Pindah Barang", "pindah", ST.fzt || "", "grad", "undo") + '<label class="btn ghost" for="fzf" style="cursor:pointer">' + ic("up", 16) + "<span>Import Excel</span></label>" + '<input type="file" id="fzf" accept=".xlsx" multiple hidden>' + btn("Tempel kiriman", "gdqOpen", null, "ghost", "up"));
-    var tabs = '<div class="seg fz-tabs">' + [["cx", "Catat Keluar", "out"], ["cmp", "Perbandingan", "scale"], ["rek", "Penjualan vs Stok", "chart"], ["pw", "Pengawas", "scale"], ["g", "Buku Gudang", "box"], ["e", "Buku Etalase", "layers"], ["t", "Buku Toko", "home"], ["r", "Gudang Retur", "undo"], ["rw", "Riwayat", "clock"]].map(function (x) { return '<button class="' + (tab === x[0] ? "on" : "") + '" data-a="fzT" data-v="' + x[0] + '">' + ic(x[2], 15) + x[1] + "</button>"; }).join("") + "</div>";
+    var tabs = fzTabs(tab);
     var miss = FZ.miss.length ? '<div class="card"><h3>' + ic("link") + 'Nama dari Excel yang belum cocok <span class="pill">' + FZ.miss.length + '</span></h3><p class="hint">Pilih barang yang sesuai, lalu import ulang file-nya. Pilihan ini diingat untuk import berikutnya.</p>' +
       FZ.miss.map(function (nm, i) { return '<div class="fz-map"><span>' + esc(nm) + '</span><select data-fzmap="' + i + '"><option value="">Pilih barang…</option><option value="-">(abaikan)</option>' + DB.products.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + "</option>"; }).join("") + "</select></div>"; }).join("") + "</div>" : "";
     if (tab === "cx") return head + tabs + pCatat();
@@ -3778,7 +3781,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
       '<div class="fz-tab">' + tb(["Nama Barang", "Gudang", "Etalase", "Toko", "Retur", "Total Fisik", "Stok Sistem", "Selisih"], show.map(function (r) {
         var dcls = r.diff == null ? "" : r.diff === 0 ? "ok" : r.diff > 0 ? "up" : "dn";
         return '<tr class="' + dcls + '"><td><b>' + esc(r.p.name) + '</b></td><td class="n">' + nf(r.g) + '</td><td class="n">' + nf(r.e) + '</td><td class="n">' + nf(r.t) + '</td><td class="n">' + nf(r.r) + '</td><td class="n">' + (r.has ? fmt(r.tot) : "–") + '</td><td class="n">' + fmt(r.sys) + '</td><td class="n"><span class="fz-d ' + dcls + '">' + (r.diff == null ? "–" : r.diff === 0 ? "✓ Cocok" : (r.diff > 0 ? "+" : "−") + fmt(Math.abs(r.diff))) + "</span></td></tr>";
-      }), flt === "diff" ? "Tidak ada selisih. Semua barang yang dicek cocok dengan sistem." : dates.length ? "Belum ada barang." : "Belum ada data. Import file Excel gudang &amp; etalase, atau isi di tab Buku Gudang / Buku Etalase.") + "</div>" +
+      }), flt === "diff" ? "Tidak ada selisih. Semua barang yang dicek cocok dengan sistem." : dates.length ? "Belum ada barang." : "Belum ada data. Import file Excel gudang &amp; etalase, atau isi di Buku Stok, Gudang / Buku Etalase.") + "</div>" +
       '<p class="hint" style="margin-top:10px">Selisih <b>+</b>: fisik lebih banyak dari sistem (mis. barang masuk belum dicatat). Selisih <b>−</b>: fisik lebih sedikit (mis. penjualan, sampel, atau retur belum dicatat). Antrian marketplace yang belum dipotong belum dihitung di stok sistem.</p></div>';
     setTimeout(function () { var w = document.querySelector('.fz-chips'), on = w && w.querySelector('button.on'); if (w && on) w.scrollLeft = Math.max(0, on.offsetLeft - w.offsetLeft - 40); }, 0);
     return head + tabs + top + (dates.length ? '<div class="chips fz-chips">' + chipD + "</div>" : "") + miss + table;
@@ -4257,6 +4260,16 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
   var _pn = PAGES.non;
   PAGES.non = function () { var h = _pn(), i = h.indexOf('<div class="two">'); return (i < 0 ? h + tpCard() : h.slice(0, i) + tpCard() + h.slice(i)) + tpHist(); };
   (function () { var c = document.createElement("style"); c.textContent = ".tp-card textarea{width:100%;font-family:ui-monospace,monospace;font-size:.82rem}.tp-card{margin-bottom:16px}.tp-t{width:100%;border-collapse:collapse}.tp-t th,.tp-t td{padding:7px 6px;border-top:1px solid rgba(127,127,127,.15);text-align:left;vertical-align:middle;font-size:.86rem}.tp-t th{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;opacity:.7}.tp-t td.n,.tp-t th.n{text-align:right}.tp-t select{min-width:220px;max-width:300px}.tp-t tr.dim{opacity:.5}.tp-t tr.bad td{background:rgba(239,68,68,.08)}"; document.head.appendChild(c); })();
+  // 9 bagian Cek Fisik dalam 4 tombol; isi grup muncul di baris kedua
+  var FZ_G = [["cx", "Catat Keluar", "out"], ["cmp", "Perbandingan", "scale", [["cmp", "Selisih Stok"], ["rek", "Penjualan vs Stok"], ["pw", "Pengawas"]]], ["g", "Buku Stok", "box", [["g", "Gudang"], ["e", "Etalase"], ["t", "Toko"], ["r", "Retur"]]], ["rw", "Riwayat", "clock"]];
+  function fzTabs(tab) {
+    function b(v, n, i, on) { return '<button class="' + (on ? "on" : "") + '" data-a="fzT" data-v="' + v + '"' + (on ? ' aria-current="true"' : "") + ">" + (i ? ic(i, 15) : "") + "<span>" + n + "</span></button>"; }
+    var sub = null, h = FZ_G.map(function (g) {
+      var on = g[3] ? g[3].some(function (x) { return x[0] === tab; }) : g[0] === tab; if (on && g[3]) sub = g;
+      return b(on ? tab : g[0], g[1], g[2], on);
+    }).join("");
+    return '<div class="seg fz-tabs">' + h + "</div>" + (sub ? '<div class="seg fz-sub fz-sub-' + sub[0] + '">' + sub[3].map(function (x) { return b(x[0], x[1], "", x[0] === tab); }).join("") + "</div>" : "");
+  }
   ACT.fzT = function (v) { ST.fzt = v; if (v !== "cmp" && !ST.fzm) ST.fzm = (ST.fzd || today()).slice(0, 7); render(); };
   ACT.fzD = function (v) { ST.fzd = v; render(); };
   ACT.fzF = function (v) { ST.fzf = v; render(); };
@@ -4760,7 +4773,7 @@ var GS_SCHEMA = (function () {
     AK_KUNCI.forEach(function (k) { ACT[k] = function () { toast("Akun ini hanya untuk stok. Minta pemilik toko untuk perubahan ini.", "err"); }; });
     for (var i = NAV.length - 1; i >= 0; i--) if (NAV[i].length > 1 ? !AK_HAL[NAV[i][0]] : !NAV[i + 1] || NAV[i + 1].length === 1) NAV.splice(i, 1);
     NAVP.splice(0, NAVP.length); NAV.forEach(function (n) { if (n.length > 1) NAVP.push(n); });
-    var st = document.createElement("style"); st.textContent = AK_KUNCI.map(function (k) { return '[data-a="' + k + '"]'; }).concat(tutup.map(function (v) { return '[data-a="go"][data-v="' + v + '"]'; }), ['[data-a="fzT"][data-v="rek"]', '[data-a="fzT"][data-v="pw"]', '[data-a="pwGo"]', 'label[for="fzf"]', ".bkbox", "#tbBk"]).join(",") + "{display:none!important}.fz-tabs.seg button:first-child{grid-column:1/-1}"; document.head.appendChild(st);
+    var st = document.createElement("style"); st.textContent = AK_KUNCI.map(function (k) { return '[data-a="' + k + '"]'; }).concat(tutup.map(function (v) { return '[data-a="go"][data-v="' + v + '"]'; }), ['[data-a="fzT"][data-v="rek"]', '[data-a="fzT"][data-v="pw"]', '[data-a="pwGo"]', 'label[for="fzf"]', ".bkbox", "#tbBk", ".fz-sub-cmp"]).join(",") + "{display:none!important}"; document.head.appendChild(st);
     ST.edit = null; ST.fzt = "cx"; ST.page = "fisik";
   }
   function akList() { var d = AK.data || {}, s = {}; (d.stok || []).forEach(function (e) { s[String(e).toLowerCase()] = 1; }); return (d.emails || []).map(function (e) { return { e: e, r: s[String(e).toLowerCase()] ? "stok" : "penuh" }; }).sort(function (a, b) { return a.e < b.e ? -1 : 1; }); }
