@@ -1848,13 +1848,16 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
   }
 
   /* ---------- Halaman: Non-Penjualan ---------- */
+  var SO_WHY = ["Sample Produk", "Tester", "Kebutuhan Internal", "Promosi", "Penggantian Barang", "Kirim ke Toko", "Rusak / Hilang"];
+  function soAuto(ref) { return /^(CS|RUSAK)-/.test(ref || ""); } // dibuat otomatis dari Pindah Barang / Gudang Retur, dibatalkan dari sana
+  function soRows(ref) { return DB.trx.filter(function (t) { return t.type === "nonjual" && !t.pos && t.ref === ref; }); }
   function pNon() {
     var g = {}; DB.trx.filter(function (t) { return t.type === "nonjual" && !t.pos; }).forEach(function (t) { var x = g[t.ref] || (g[t.ref] = { ref: t.ref, date: t.date, note: t.note, n: 0, q: 0 }); x.n++; x.q += -t.qty; });
     var q = nk(ST.hs), l = Object.keys(g).map(function (k) { return g[k]; }).filter(function (x) { return !q || nk(x.ref + " " + x.note).indexOf(q) >= 0; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     return hd("Stok Keluar Non-Penjualan", "Pengeluaran fisik untuk sample, tester, kebutuhan internal, promosi, atau penggantian barang.") +
       '<div class="two"><div class="card"><h3>' + ic("out") + 'Form Pengeluaran</h3><div class="row">' + fld("date", "Tanggal Keluar", "date", "", 1) + fld("so", "Nomor SO", "text", "SO-", 1) + "</div>" +
-      '<label>Keperluan <span class="req">*</span><select data-k="why">' + ["Sample Produk", "Tester", "Kebutuhan Internal", "Promosi", "Penggantian Barang", "Kirim ke Toko", "Rusak / Hilang"].map(function (x) { return "<option" + (ST.f.why === x ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select></label><label>Item Barang &amp; Kuantitas</label>" + itemRows(true) + fld("note", "Keterangan / Penerima", "text", "Opsional") + btn("Konfirmasi Pengeluaran", "saveNon", null, "vio", "send", ' style="width:100%"') + "</div>" +
-      '<div class="card"><div class="ch"><h3 style="margin:0">' + ic("clock") + 'Riwayat SO <span class="pill">' + l.length + '</span></h3><label class="srch" style="margin:0;max-width:260px">' + ic("search", 16) + '<input id="hq" data-hs="1" value="' + esc(ST.hs) + '" placeholder="Cari nomor SO..."></label></div>' + tb(["Tanggal", "Nomor SO", "Keperluan / Keterangan", "Item", "Total Qty", ""], l.map(function (x) { return '<tr><td style="white-space:nowrap">' + fdate(x.date) + '</td><td class="mono"><b style="color:var(--fg)">' + esc(x.ref) + "</b></td><td>" + esc(x.note) + "</td><td>" + x.n + ' barang</td><td class="n rd">−' + fmt(x.q) + '</td><td><div class="acts">' + btn("", "soView", x.ref, "ghost icon", "list", ' data-tip="Lihat rincian"') + btn("", "delSO", x.ref, "ghost icon", "trash", ' data-tip="Hapus &amp; kembalikan stok"') + "</div></td></tr>"; }), "Belum ada pengeluaran non-penjualan.") + "</div></div>";
+      '<label>Keperluan <span class="req">*</span><select data-k="why">' + SO_WHY.map(function (x) { return "<option" + (ST.f.why === x ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select></label><label>Item Barang &amp; Kuantitas</label>" + itemRows(true) + fld("note", "Keterangan / Penerima", "text", "Opsional") + btn("Konfirmasi Pengeluaran", "saveNon", null, "vio", "send", ' style="width:100%"') + "</div>" +
+      '<div class="card"><div class="ch"><h3 style="margin:0">' + ic("clock") + 'Riwayat SO <span class="pill">' + l.length + '</span></h3><label class="srch" style="margin:0;max-width:260px">' + ic("search", 16) + '<input id="hq" data-hs="1" value="' + esc(ST.hs) + '" placeholder="Cari nomor SO..."></label></div>' + tb(["Tanggal", "Nomor SO", "Keperluan / Keterangan", "Item", "Total Qty", ""], l.map(function (x) { return '<tr><td style="white-space:nowrap">' + fdate(x.date) + '</td><td class="mono"><b style="color:var(--fg)">' + esc(x.ref) + "</b></td><td>" + esc(x.note) + "</td><td>" + x.n + ' barang</td><td class="n rd">−' + fmt(x.q) + '</td><td><div class="acts">' + btn("", "soView", x.ref, "ghost icon", "list", ' data-tip="Lihat rincian" aria-label="Lihat rincian ' + esc(x.ref) + '"') + (soAuto(x.ref) ? "" : btn("", "editSO", x.ref, "ghost icon", "edit", ' data-tip="Edit" aria-label="Edit ' + esc(x.ref) + '"')) + btn("", "delSO", x.ref, "ghost icon", "trash", ' data-tip="Hapus &amp; kembalikan stok"') + "</div></td></tr>"; }), "Belum ada pengeluaran non-penjualan.") + "</div></div>";
   }
 
   /* ---------- Antrian marketplace ---------- */
@@ -1947,6 +1950,31 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
   function soHtml(ref) {
     var l = DB.trx.filter(function (t) { return t.type === "nonjual" && t.ref === ref; });
     return '<div class="ov" data-ov="so"><div class="box md"><div class="mh"><div><h2>Rincian ' + esc(ref) + "</h2><p>" + (l[0] ? fdate(l[0].date) + " · " + esc(l[0].note || "") : "") + "</p></div>" + btn("", "soX", null, "ghost icon", "x") + "</div>" + tb(["Nama Barang", "Qty"], l.map(function (t) { return "<tr><td>" + esc(pName(t.pid)) + '</td><td class="n rd">−' + fmt(-t.qty) + "</td></tr>"; })) + "</div></div>";
+  }
+
+  function esSisa() { // sisa stok per baris di jendela Edit SO
+    var e = ST.es, b = bal(), old = {}, need = {}; soRows(e.ref).forEach(function (t) { old[t.pid] = (old[t.pid] || 0) - t.qty; });
+    e.rows.forEach(function (r) { if (r.pid) need[r.pid] = Math.round(((need[r.pid] || 0) + (+r.qty || 0)) * 100) / 100; });
+    return e.rows.map(function (r) {
+      if (!r.pid) return ""; var av = (b[r.pid] || 0) + (old[r.pid] || 0), n = need[r.pid] || 0, short = n > (old[r.pid] || 0) && n > av;
+      return 'Sisa stok setelah disimpan: <b class="' + (short ? "rd" : "") + '">' + fmt(Math.round((av - n) * 100) / 100) + "</b>" + (short ? ' <span class="rd">stok tidak cukup</span>' : "");
+    });
+  }
+  function esRender() { // gambar ulang tanpa meloncat ke atas
+    var q = '[data-ov="es"] .box', a = document.querySelector(q), y = a ? a.scrollTop : 0; render(); a = document.querySelector(q); if (a) { a.style.animation = "none"; a.scrollTop = y; }
+  }
+  function esHtml() {
+    var e = ST.es, sisa = esSisa();
+    var why = SO_WHY.indexOf(e.why) < 0 && e.why ? [e.why].concat(SO_WHY) : SO_WHY;
+    return '<div class="ov" data-ov="es"><div class="box md"><div class="mh"><div><h2>Edit ' + esc(e.ref) + '</h2><p>Stok sistem ikut disesuaikan setelah disimpan.</p></div>' + btn("", "esX", null, "ghost icon", "x", ' aria-label="Tutup"') + "</div>" +
+      '<div class="row"><label>Tanggal Keluar<input id="esD" type="date" data-es="date" value="' + esc(e.date) + '"></label><label>Nomor SO<input id="esS" type="text" data-es="so" value="' + esc(e.so) + '"></label></div>' +
+      '<label>Keperluan<select data-es="why">' + (e.why ? "" : '<option value="">-</option>') + why.map(function (x) { return "<option" + (e.why === x ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("") + "</select></label><label>Item Barang &amp; Kuantitas</label>" +
+      e.rows.map(function (r, i) {
+        return '<div class="ir"><select id="es_p' + i + '" data-es="pid" data-i="' + i + '">' + opts(r.pid) + '</select><input id="es_q' + i + '" type="number" min="0" step="any" value="' + r.qty + '" data-es="qty" data-i="' + i + '" aria-label="Qty">' + btn("", "esDel", i, "ghost icon", "x", ' aria-label="Hapus baris"') +
+          (r.pid ? '<div class="av" id="es_a' + i + '">' + sisa[i] + "</div>" : "") + "</div>";
+      }).join("") + btn("Tambah Baris", "esAdd", null, "soft sm", "plus") +
+      '<label style="margin-top:14px">Keterangan / Penerima<input id="esN" type="text" data-es="note" value="' + esc(e.note) + '"></label>' +
+      '<div class="mf">' + btn("Batal", "esX", null, "ghost") + btn("Simpan Perubahan", "esSave", null, "green", "save") + "</div></div></div>";
   }
 
   /* ---------- Halaman: Stok Terkini ---------- */
@@ -2367,7 +2395,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     }
     v.innerHTML = PAGES[ST.page]();
     if (ST.enter) { v.classList.remove("in-r", "in-l", "in-f"); void v.offsetWidth; v.classList.add(ST.dir > 0 ? "in-r" : ST.dir < 0 ? "in-l" : "in-f"); countUp(); ST.enter = false; ST.dir = 0; }
-    $("modal").innerHTML = (ST.eb ? ebHtml() : "") + (ST.kk ? kkHtml(ST.kk) : "") + (ST.edit ? prodForm() : "") + (ST.paste ? pasteBox() : "") + (ST.so ? soHtml(ST.so) : "") + dlgHtml();
+    $("modal").innerHTML = (ST.eb ? ebHtml() : "") + (ST.kk ? kkHtml(ST.kk) : "") + (ST.edit ? prodForm() : "") + (ST.paste ? pasteBox() : "") + (ST.so ? soHtml(ST.so) : "") + (ST.es ? esHtml() : "") + dlgHtml();
     if (DLG && DLG.need && $("dlgIn")) $("dlgIn").focus();
     else if (f && $(f)) { $(f).focus(); try { var l = $(f).value.length; $(f).setSelectionRange(l, l); } catch (e) { /* bukan teks */ } }
     else if (ST.edit && $("pn") && !$("pn").value) $("pn").focus();
@@ -2380,7 +2408,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     (function step(t) { var k = Math.min(1, (t - t0) / D), ease = 1 - Math.pow(1 - k, 3); els.forEach(function (e) { e.textContent = fmt(Math.round(e._to * ease)); }); if (k < 1) requestAnimationFrame(step); })(t0);
   }
   function pIdx(p) { for (var i = 0; i < NAVP.length; i++) if (NAVP[i][0] === p) return i; return 0; }
-  function go(p) { var oi = pIdx(ST.page), ni = pIdx(p); ST.dir = ni > oi ? 1 : ni < oi ? -1 : 0; window.scrollTo(0, 0); ST.page = p; if (p !== "mp") ST.lastUp = null; ST.pg = 1; ST.s = ""; ST.hs = ""; ST.fil = "avail"; ST.edit = null; ST.f = {}; ST.rows = [{ pid: "", qty: 1 }]; ST.sort = { k: "name", d: 1 }; ST.enter = true; document.body.classList.remove("navon"); render(); }
+  function go(p) { var oi = pIdx(ST.page), ni = pIdx(p); ST.dir = ni > oi ? 1 : ni < oi ? -1 : 0; window.scrollTo(0, 0); ST.page = p; if (p !== "mp") ST.lastUp = null; ST.pg = 1; ST.s = ""; ST.hs = ""; ST.fil = "avail"; ST.edit = null; ST.es = null; ST.f = {}; ST.rows = [{ pid: "", qty: 1 }]; ST.sort = { k: "name", d: 1 }; ST.enter = true; document.body.classList.remove("navon"); render(); }
 
   /* ---------- Aksi ---------- */
   function rowsOk() { return ST.rows.filter(function (r) { return r.pid && r.qty > 0; }); }
@@ -2548,6 +2576,34 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
       var bad = Object.keys(need).filter(function (p) { return (b[p] || 0) < need[p]; }).map(pName); if (bad.length) { warn("Stok tidak cukup: " + bad.join(", ")); return; }
       r.forEach(function (x) { DB.trx.push({ id: nid("T"), date: ST.f.date || today(), type: "nonjual", pid: x.pid, qty: -x.qty, ref: so, note: (ST.f.why || "Sample Produk") + (ST.f.note ? " - " + ST.f.note : "") }); }); ST.rows = [{ pid: "", qty: 1 }]; ST.f.so = ""; ST.f.note = ""; save(); render(); toast("Pengeluaran " + so + " tersimpan");
     },
+    editSO: function (v) {
+      var l = soRows(v); if (!l.length) return;
+      if (soAuto(v)) { warn("Catatan ini dibuat otomatis dari pemindahan barang. Batalkan dari Cek Fisik, lalu catat ulang."); return; }
+      var n = l[0].note || "", i = n.indexOf(" - "), w = i < 0 ? n : n.slice(0, i), ada = SO_WHY.indexOf(w) >= 0;
+      ST.so = null; ST.es = { ref: v, so: v, date: l[0].date, why: ada ? w : "", note: ada ? (i < 0 ? "" : n.slice(i + 3)) : n, rows: l.map(function (t) { return { id: t.id, pid: t.pid, qty: -t.qty }; }) };
+      ST.es.d0 = ST.es.date; ST.es.w0 = ST.es.why; ST.es.n0 = ST.es.note; render();
+    },
+    esX: function () { ST.es = null; render(); },
+    esAdd: function () { ST.es.rows.push({ pid: "", qty: 1 }); esRender(); },
+    esDel: function (v) { ST.es.rows.splice(+v, 1); if (!ST.es.rows.length) ST.es.rows.push({ pid: "", qty: 1 }); esRender(); },
+    esSave: function () {
+      var e = ST.es; if (!e) return; var so = (e.so || "").trim(), rows = e.rows.filter(function (r) { return r.pid && r.qty > 0; }), lama = soRows(e.ref);
+      if (!lama.length) { ST.es = null; warn("Catatan " + e.ref + " sudah dihapus dari perangkat lain."); return; }
+      if (!so || !e.date) { toast("Tanggal dan nomor SO wajib diisi", "err"); return; }
+      if (!rows.length) { toast("Minimal satu barang. Untuk menghapus SO ini, pakai tombol hapus di Riwayat SO.", "err"); return; }
+      if (so !== e.ref && DB.trx.some(function (t) { return t.type === "nonjual" && t.ref === so; })) { toast("Nomor SO " + so + " sudah dipakai", "err"); return; }
+      var b = bal(), old = {}, need = {}; lama.forEach(function (t) { old[t.pid] = (old[t.pid] || 0) - t.qty; }); rows.forEach(function (r) { need[r.pid] = (need[r.pid] || 0) + r.qty; });
+      var bad = Object.keys(need).filter(function (p) { return need[p] > (old[p] || 0) && need[p] > (b[p] || 0) + (old[p] || 0); }).map(pName); if (bad.length) { warn("Stok tidak cukup: " + bad.join(", ")); return; }
+      var ganti = e.why !== e.w0 || e.note !== e.n0, note = [e.why, (e.note || "").trim()].filter(Boolean).join(" - "), byId = {}, keep = {};
+      lama.forEach(function (t) { byId[t.id] = t; });
+      rows.forEach(function (r) {
+        var t = byId[r.id];
+        if (!t) { t = { id: nid("T"), date: e.date, type: "nonjual", note: note }; DB.trx.push(t); }
+        t.pid = r.pid; t.qty = -r.qty; t.ref = so; if (e.date !== e.d0) t.date = e.date; if (ganti) t.note = note; keep[t.id] = 1;
+      });
+      DB.trx = DB.trx.filter(function (t) { return !byId[t.id] || keep[t.id]; });
+      ST.es = null; save(); render(); toast(so + " diperbarui");
+    },
     soView: function (v) { ST.so = v; render(); }, soX: function () { ST.so = null; render(); },
     delSO: function (v) { ask("Hapus SO " + v + " dan kembalikan stoknya?", function () { DB.trx = DB.trx.filter(function (t) { return !(t.type === "nonjual" && t.ref === v); }); save(); render(); toast("SO dihapus, stok dikembalikan"); }, null, "Hapus SO?"); },
     newp: function (v, el) { var h = hold(ST.hid), r = h && h.agg[el.dataset.key]; if (!r) return; if (DB.products.some(function (p) { return nk(p.name) === nk(r.name); })) { toast("Nama sudah ada di master", "err"); return; } DB.products.push({ id: nid("PRD"), name: r.name, sku: r.sku, min: 0 }); save(); render(); toast("Master barang baru dibuat"); },
@@ -2626,6 +2682,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
   function closeTop() {
     if (CMD) { cmdClose(); return true; }
     if (DLG) { DLG = null; render(); return true; }
+    if (ST.es) { ST.es = null; render(); return true; }
     if (ST.so) { ST.so = null; render(); return true; }
     if (ST.paste) { ST.paste = false; render(); return true; }
     if (ST.edit) { ST.edit = null; render(); return true; }
@@ -2661,6 +2718,12 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
     else if (t.dataset.ri) { var r = ST.rows[+t.dataset.ri]; r[t.dataset.rf] = t.dataset.rf === "qty" ? Math.max(0, Math.round((parseFloat(String(t.value).replace(",", ".")) || 0) * 100) / 100) : t.value; render(); }
     else if (t.dataset.hd) { var hh = hold(ST.hid); if (hh && t.value) { hh.date = t.value; save(); render(); toast("Tanggal antrian diubah"); } }
     else if (t.dataset.eb) { if (t.dataset.eb === "date") ST.eb.date = t.value; else if (t.dataset.eb === "qty") ST.eb.rows[+t.dataset.i].qty = Math.max(0, parseInt(t.value, 10) || 0); }
+    else if (t.dataset.es && ST.es) {
+      var ek = t.dataset.es, er = ST.es.rows[+t.dataset.i];
+      if (ek === "pid") { if (er) er.pid = t.value; esRender(); }
+      else if (ek === "qty") { if (er) er.qty = Math.max(0, Math.round((parseFloat(String(t.value).replace(",", ".")) || 0) * 100) / 100); esSisa().forEach(function (h, i) { var a = $("es_a" + i); if (a) a.innerHTML = h; }); } // tanpa render supaya klik Simpan tidak hilang
+      else ST.es[ek] = t.value;
+    }
     else if (t.dataset.op) { if (t.value === "") delete ST.op[t.dataset.op]; else ST.op[t.dataset.op] = Math.max(0, parseInt(t.value, 10) || 0); saveOp(); render(); }
     else if (t.dataset.a2 === "onlyD") { ST.onlyD = t.checked; render(); }
     else if (t.dataset.a2 === "alias" && t.value) { setAlias((hold(ST.hid) || { plat: ST.plat }).plat, t.dataset.key, t.value); save(); render(); toast("Produk dicocokkan dan diingat sebagai alias"); }
