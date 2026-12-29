@@ -531,6 +531,7 @@ img,svg,canvas,video{max-width:100%}
 /* ---------- Kasir & Scan ---------- */
 .ks-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:18px;align-items:start}
 .ks-side{position:sticky;top:84px}
+.of-i,.of-h{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}.of-h{align-items:flex-start}.of-n{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}.of-n small{display:block;color:var(--mut)}.of-n small.rd{color:var(--red,#dc2650)}.ks-qty .btn.sm{width:auto;padding:0 12px;font-size:.8rem;white-space:nowrap}.ks-qty input.of-q{width:74px;margin:0;text-align:center;padding:8px 4px}.of-p{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.86rem}.of-c{display:flex!important;gap:10px;align-items:center;min-height:44px}.of-c input{width:20px;height:20px;margin:0;flex:none}
 .ks-in{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}.ks-in .srch{flex:1 1 240px}.btn.ks-shot{flex:1 1 180px!important;justify-content:center;min-height:48px;font-size:.95rem}
 .ks-tip{display:flex;gap:8px;align-items:center;margin:10px 0 0;font-size:.82rem;color:var(--mut)}.ks-tip .ic{color:var(--pri);flex:none}.ks-in .srch{flex:1;margin:0;min-width:0}.ks-in .btn{flex:none}
 .btn.ks-on{border-color:var(--pri);color:var(--pri);background:var(--pri-soft)}
@@ -1853,9 +1854,9 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
   /* ---------- Halaman: Non-Penjualan ---------- */
   var SO_WHY = ["Sample Produk", "Tester", "Kebutuhan Internal", "Promosi", "Penggantian Barang", "Kirim ke Toko", "Rusak / Hilang"];
   function soAuto(ref) { return /^(CS|RUSAK)-/.test(ref || ""); } // dibuat otomatis dari Pindah Barang / Gudang Retur, dibatalkan dari sana
-  function soRows(ref) { return DB.trx.filter(function (t) { return t.type === "nonjual" && !t.pos && t.ref === ref; }); }
+  function soRows(ref) { return DB.trx.filter(function (t) { return t.type === "nonjual" && !t.pos && !t.off && t.ref === ref; }); }
   function pNon() {
-    var g = {}; DB.trx.filter(function (t) { return t.type === "nonjual" && !t.pos; }).forEach(function (t) { var x = g[t.ref] || (g[t.ref] = { ref: t.ref, date: t.date, note: t.note, n: 0, q: 0 }); x.n++; x.q += -t.qty; });
+    var g = {}; DB.trx.filter(function (t) { return t.type === "nonjual" && !t.pos && !t.off; }).forEach(function (t) { var x = g[t.ref] || (g[t.ref] = { ref: t.ref, date: t.date, note: t.note, n: 0, q: 0 }); x.n++; x.q += -t.qty; });
     var q = nk(ST.hs), l = Object.keys(g).map(function (k) { return g[k]; }).filter(function (x) { return !q || nk(x.ref + " " + x.note).indexOf(q) >= 0; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     return hd("Stok Keluar Non-Penjualan", "Pengeluaran fisik untuk sample, tester, kebutuhan internal, promosi, atau penggantian barang.") +
       '<div class="two"><div class="card"><h3>' + ic("out") + 'Form Pengeluaran</h3><div class="row">' + fld("date", "Tanggal Keluar", "date", "", 1) + fld("so", "Nomor SO", "text", "SO-", 1) + "</div>" +
@@ -2866,7 +2867,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
 
   var SC = { zoom: 1, devs: [], dev: "", caps: {}, torch: false, hwz: false, mode: "kasir", cart: [], pay: "Tunai", paid: "", msg: { t: "", c: "" }, un: "", chk: null, stream: null, tm: 0, last: "", lt: 0 };
   var KM = {
-    kasir: { l: "Kasir", ic: "cart", ty: "nonjual", sg: -1, note: "Penjualan kasir", hint: "Setiap scan menambah 1 barang ke daftar belanja." },
+    kasir: { l: "Penjualan Offline", ic: "cart", ty: "nonjual", sg: -1, note: "Penjualan offline", hint: "Penjualan di luar Shopee dan TikTok. Scan atau pilih barang, isi pembeli, lalu simpan." },
     out: { l: "Keluar", ic: "out", ty: "nonjual", sg: -1, note: "Scan keluar", hint: "Barang keluar tanpa penjualan (sample, rusak, pemakaian)." },
     "in": { l: "Masuk", ic: "in", ty: "masuk", sg: 1, note: "Scan masuk", hint: "Barang datang dari supplier." },
     ret: { l: "Retur", ic: "undo", ty: "retur", sg: 1, note: "Scan retur", hint: "Barang kembali dari pembeli." },
@@ -3107,7 +3108,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
   (function () { var t = $("thm"); if (!t) return; var b = document.createElement("button"); b.className = "ibtn"; b.id = "ksTop"; b.setAttribute("data-a", "go"); b.setAttribute("data-v", "kasir"); b.setAttribute("aria-label", "Kasir & Scan"); b.setAttribute("data-tip", "Kasir & Scan (F2)"); b.innerHTML = ic("scan", 18); t.parentNode.insertBefore(b, t); })();
   addEventListener("keydown", function (e) { if (e.key === "F2") { e.preventDefault(); if (ST.page !== "kasir") go("kasir"); setTimeout(function () { $("sci") && $("sci").focus(); }, 50); } });
   /* ================= Riwayat Scan (bisa edit & hapus) ================= */
-  function rsIsScan(t) { return t.ref && /^(POS|SCAN)-/.test(t.ref); }
+  function rsIsScan(t) { return !t.off && t.ref && /^(POS|SCAN)-/.test(t.ref); }
   function rsTime(t) { var m = /^T-([0-9A-Z]+)[0-9A-Z]{4}$/.exec(t.id || ""), n = m ? parseInt(m[1], 36) : NaN; return isNaN(n) ? null : new Date(n); }
   function rsJenis(g) { var t = g[0]; return t.type === "masuk" ? ["Masuk", "grn"] : t.type === "retur" ? ["Retur", "blu"] : t.pos || /^POS-/.test(t.ref) || /kasir/i.test(t.note || "") ? ["Kasir", "pri"] : ["Keluar", "vio"]; }
   function rsGroups(day) {
@@ -3193,8 +3194,118 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
   ACT.rsAll = function () { ST.rsDay = ""; ST.rsMore = 0; render(); };
   ACT.rsMore = function () { ST.rsMore = 1; render(); };
   document.addEventListener("change", function (e) { if (e.target.id === "rsDay") { ST.rsDay = e.target.value; ST.rsMore = 0; render(); } });
+  /* ================= Penjualan Offline (di Kasir & Scan) =================
+     DB.offline: { id, date, buyer, dari: g|e|t, kd: tanggal kolom buku yang dipotong, note, mp: nanti dibuatkan pesanan marketplace, pes: [{ no, pid, qty }] }
+     Barangnya ada di DB.trx (type nonjual, off = id). Nomor pesanan pengganti masuk DB.kecuali supaya resinya tidak memotong stok lagi. */
+  var OF = { buyer: "", date: "", dari: "g", mp: false, note: "", edit: "", b: "", n: 20 }, OF_L = { g: "Gudang", e: "Etalase", t: "Toko" };
+  function ofGet(id) { return (DB.offline || []).filter(function (x) { return x.id === id; })[0]; }
+  function ofItems(id) { return DB.trx.filter(function (t) { return t.off === id; }); }
+  function ofKd(L, d) { if (L !== "e") return d; var E = bk().e; return E[d] && Object.keys(E[d]).some(function (p) { return E[d][p] && E[d][p].i != null; }) ? d : cxPrev(d) || d; }
+  function ofLepas(o) { ofItems(o.id).forEach(function (t) { rdOut(o.dari, o.kd, t.pid, t.qty, "Penjualan offline"); }); DB.trx = DB.trx.filter(function (t) { return t.off !== o.id; }); }
+  function ofReset() { SC.cart = []; OF.buyer = ""; OF.date = ""; OF.note = ""; OF.mp = false; OF.edit = ""; OF.dari = "g"; }
+  function ofSisa(o) { // per barang: diambil - sudah dibuatkan pesanan
+    var m = {}; ofItems(o.id).forEach(function (t) { m[t.pid] = cxR((m[t.pid] || 0) - t.qty); }); (o.pes || []).forEach(function (p) { m[p.pid] = cxR((m[p.pid] || 0) - p.qty); }); return m;
+  }
+  function ofSum(m) { return cxR(Object.keys(m).reduce(function (s, k) { return s + Math.max(0, m[k]); }, 0)); }
+  function ofPage() {
+    var b = bal(), l = (DB.offline || []).slice().sort(function (x, y) { return x.date !== y.date ? (x.date < y.date ? 1 : -1) : (x.t || 0) < (y.t || 0) ? 1 : -1; }), old = {};
+    if (OF.edit) ofItems(OF.edit).forEach(function (t) { old[t.pid] = (old[t.pid] || 0) - t.qty; });
+    var box = document.createElement("div"); box.innerHTML = _pk(); // kotak scan & kamera memakai halaman yang sama
+    var grid = box.querySelector(".ks-grid"), kiri = box.querySelector(".ks-grid > .card"), hd0 = box.querySelector(".ks-cart") || box.querySelector(".ks-empty");
+    if (hd0) hd0.remove(); var pil = kiri.querySelector(".ch .pill"); if (pil) pil.remove();
+    kiri.insertAdjacentHTML("beforeend", '<label style="margin-top:12px">Atau pilih barang<select id="ofp">' + opts("") + "</select></label>" + (SC.cart.length ? '<div class="of-l">' + SC.cart.map(function (x, i) {
+      var isi = cxIsi(x.pid), st = cxR((b[x.pid] || 0) + (old[x.pid] || 0)), bad = x.q > st;
+      return '<div class="of-i"><div class="of-n"><b>' + esc(pName(x.pid)) + '</b><small class="' + (bad ? "rd" : "") + '">Stok ' + fmt(st) + (bad ? " · tidak cukup" : "") + (isi ? " · 1 dus " + isi + " pcs" : "") + '</small></div><div class="ks-qty"><button class="btn ghost icon" data-a="ksQ" data-v="' + i + ':-1" aria-label="Kurangi">−</button><input class="of-q" data-i="' + i + '" type="number" min="0" step="any" inputmode="decimal" value="' + x.q + '" aria-label="Jumlah pcs"><button class="btn ghost icon" data-a="ksQ" data-v="' + i + ':1" aria-label="Tambah">+</button>' + (isi ? btn("1 dus", "ofDus", i, "soft sm", "plus") : "") + btn("", "ksQ", i + ":0", "ghost icon", "trash", ' aria-label="Hapus dari daftar"') + "</div></div>";
+    }).join("") + "</div>" : '<div class="em">' + ic("cart", 36) + "Belum ada barang.</div>"));
+    var names = {}; l.forEach(function (o) { names[o.buyer] = 1; });
+    var kanan = '<div class="card ks-side"><h3>' + ic("user") + (OF.edit ? "Edit Penjualan" : "Data Penjualan") + '</h3><label>Pembeli<input id="ofb" data-of="buyer" list="ofbl" autocomplete="off" placeholder="Nama pembeli" value="' + esc(OF.buyer) + '"></label><datalist id="ofbl">' + Object.keys(names).map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") + "</datalist>" +
+      '<label>Tanggal<input id="ofd" data-of="date" type="date" max="' + today() + '" value="' + esc(OF.date || today()) + '"></label><label>Diambil dari</label><div class="seg ke-seg n3" style="margin-bottom:12px">' + ["g", "e", "t"].map(function (k) { return '<button class="' + (OF.dari === k ? "on" : "") + '" data-a="ofDari" data-v="' + k + '">' + OF_L[k] + "</button>"; }).join("") + "</div>" +
+      '<label class="of-c"><input id="ofm" type="checkbox"' + (OF.mp ? " checked" : "") + "><span>Nanti dibuatkan pesanan marketplace</span></label>" +
+      '<label>Keterangan<input id="ofn" data-of="note" placeholder="Opsional" value="' + esc(OF.note) + '"></label>' + note("Stok sistem dan buku " + OF_L[OF.dari] + " langsung berkurang. Jangan dicatat lagi di Catat Keluar.", "", "info") +
+      btn(OF.edit ? "Simpan Perubahan" : "Simpan Penjualan", "ofSave", null, "grad", "save", ' style="width:100%"' + (SC.cart.length ? "" : " disabled")) + (OF.edit || SC.cart.length ? btn(OF.edit ? "Batal edit" : "Kosongkan", "ofClr", null, "ghost sm", "x", ' style="width:100%;margin-top:8px"') : "") + "</div>";
+    grid.innerHTML = kiri.outerHTML + kanan; return box.innerHTML + ofList(l);
+  }
+  function ofList(l) {
+    var S = {}; l.forEach(function (o) { if (!o.mp) return; var m = ofSisa(o), x = S[o.buyer] || (S[o.buyer] = { a: 0, p: 0, s: 0 }); ofItems(o.id).forEach(function (t) { x.a -= t.qty; }); (o.pes || []).forEach(function (p) { x.p += p.qty; }); x.s += ofSum(m); });
+    var L = OF.b ? l.filter(function (o) { return o.buyer === OF.b; }) : l, nm = []; l.forEach(function (o) { if (nm.indexOf(o.buyer) < 0) nm.push(o.buyer); });
+    return '<div class="card" style="margin-top:18px"><div class="ch"><h3>' + ic("list") + 'Riwayat Penjualan Offline <span class="pill">' + l.length + "</span></h3>" + (l.length ? btn("Excel", "ofXl", null, "ghost sm", "down") : "") + "</div>" +
+      Object.keys(S).map(function (n) { var x = S[n]; return note("<b>" + esc(n) + "</b>: diambil " + fmt(cxR(x.a)) + ", sudah dibuatkan pesanan " + fmt(cxR(x.p)) + ", <b>sisa " + fmt(cxR(x.s)) + " pcs</b>", x.s > 0 ? "amb" : "", x.s > 0 ? "alert" : "ok"); }).join("") +
+      (nm.length > 1 ? '<label>Pembeli<select id="offb"><option value="">Semua pembeli</option>' + nm.map(function (n) { return '<option value="' + esc(n) + '"' + (n === OF.b ? " selected" : "") + ">" + esc(n) + "</option>"; }).join("") + "</select></label>" : "") +
+      (L.length ? L.slice(0, OF.n).map(function (o) {
+        var s = o.mp ? ofSum(ofSisa(o)) : 0;
+        return '<div class="of-h"><div class="of-n"><b>' + esc(o.buyer) + "</b><small>" + fdate(o.date) + (o.t ? " · " + cxJam(o.t) : "") + " · dari " + OF_L[o.dari] + (o.note ? " · " + esc(o.note) : "") + "</small>" + ofItems(o.id).map(function (t) { return "<div>" + esc(pName(t.pid)) + " <b>" + fmt(-t.qty) + " pcs</b></div>"; }).join("") +
+          (o.pes || []).map(function (p) { return '<div class="of-p"><span class="mono">' + esc(p.no) + "</span> " + esc(pName(p.pid)) + " " + fmt(p.qty) + " pcs" + btn("", "ofPDel", o.id + "|" + p.no + "|" + p.pid, "ghost icon", "x", ' aria-label="Hapus nomor pesanan ' + esc(p.no) + '"') + "</div>"; }).join("") + (o.mp ? '<small class="' + (s ? "rd" : "gr") + '">' + (s ? "Belum dibuatkan pesanan: " + fmt(s) + " pcs" : "Semua sudah dibuatkan pesanan") + "</small>" : "") + "</div>" +
+          '<div class="acts">' + (s ? btn("Isi No. Pesanan", "ofPes", o.id, "soft sm", "plus") : "") + btn("", "ofEdit", o.id, "ghost icon", "edit", ' data-tip="Edit" aria-label="Edit penjualan ' + esc(o.buyer) + '"') + btn("", "ofDel", o.id, "ghost icon", "trash", ' data-tip="Hapus" aria-label="Hapus penjualan ' + esc(o.buyer) + '"') + "</div></div>";
+      }).join("") + (L.length > OF.n ? btn("Tampilkan lagi", "ofMore", null, "ghost sm") : "") : '<div class="em">' + ic("cart", 36) + "Belum ada penjualan offline.</div>") + "</div>";
+  }
+  ACT.ofDari = function (v) { OF.dari = v; render(); };
+  ACT.ofDus = function (i) { var x = SC.cart[+i], n = x && cxIsi(x.pid); if (n) { x.q = x.fresh ? n : cxR(x.q + n); delete x.fresh; render(); } };
+  ACT.ofClr = function () { ofReset(); render(); };
+  ACT.ofXl = function () {
+    var R = []; (DB.offline || []).filter(function (o) { return !OF.b || o.buyer === OF.b; }).sort(function (x, y) { return x.date < y.date ? -1 : 1; }).forEach(function (o) { var m = ofSisa(o); ofItems(o.id).forEach(function (t) { R.push([o.date, o.buyer, pName(t.pid), -t.qty, OF_L[o.dari], (o.pes || []).filter(function (p) { return p.pid === t.pid; }).map(function (p) { return p.no + " (" + fmt(p.qty) + ")"; }).join(", "), o.mp ? Math.max(0, m[t.pid] || 0) : "", o.note || ""]); }); });
+    if (!R.length) { toast("Belum ada data", "err"); return; }
+    xl("Penjualan_Offline_" + today() + ".xlsx", [{ name: "Penjualan Offline", heads: ["Tanggal", "Pembeli", "Barang", "Qty (pcs)", "Dari", "No. Pesanan", "Belum dibuatkan", "Keterangan"], widths: [12, 20, 46, 10, 10, 34, 16, 30], numCols: [3], rows: R }]);
+  };
+  ACT.ofMore = function () { OF.n += 30; render(); };
+  ACT.ofSave = function () {
+    if (scRO()) { toast("Akun ini hanya bisa melihat", "err"); return; }
+    var buyer = OF.buyer.trim(), d = OF.date || today(), L = OF.dari, it = SC.cart.filter(function (x) { return x.q > 0; }), lama = OF.edit ? ofGet(OF.edit) : null;
+    if (!it.length) { toast("Pilih barangnya dulu", "err"); return; } if (!buyer) { toast("Isi nama pembeli", "err"); if ($("ofb")) $("ofb").focus(); return; } if (d > today()) { toast("Tanggal tidak boleh lewat hari ini", "err"); return; }
+    if (OF.edit && !lama) { ofReset(); warn("Penjualan ini sudah dihapus dari perangkat lain."); return; }
+    if (lama && (lama.pes || []).length) { var q0 = {}; lama.pes.forEach(function (p) { q0[p.pid] = (q0[p.pid] || 0) + p.qty; }); var kur = Object.keys(q0).filter(function (p) { return !OF.mp || it.reduce(function (s, x) { return s + (x.pid === p ? x.q : 0); }, 0) < q0[p]; }); if (kur.length) { warn("Sudah ada nomor pesanan untuk " + kur.map(pName).join(", ") + ". Hapus nomor pesanannya dulu, atau jangan kurangi jumlahnya di bawah itu."); return; } }
+    var cad = lama && JSON.stringify({ t: DB.trx, b: DB.buku, g: DB.bukuTag }), need = {}; if (lama) ofLepas(lama);
+    it.forEach(function (x) { need[x.pid] = cxR((need[x.pid] || 0) + x.q); });
+    var b = bal(), err = ""; Object.keys(need).some(function (p) {
+      if (need[p] > (b[p] || 0)) err = "Stok sistem " + pName(p) + " tidak cukup (tersisa " + fmt(b[p] || 0) + ").";
+      else if (d === today()) { var v = rdIsi(L, p); if (v == null && L !== "g") err = pName(p) + " belum tercatat di " + OF_L[L] + "."; else if (v != null && need[p] > v) err = pName(p) + " di " + OF_L[L] + " hanya tercatat " + fmt(v) + " pcs."; }
+      return err;
+    });
+    if (err) { if (cad) { var z = JSON.parse(cad); DB.trx = z.t; DB.buku = z.b; DB.bukuTag = z.g; FZ.memo = null; FZ.ver++; } warn(err); return; }
+    var o = lama || { id: nid("OF"), t: Date.now() }; o.date = d; o.buyer = buyer; o.dari = L; o.kd = ofKd(L, d); o.note = OF.note.trim(); o.mp = OF.mp; if (!lama) { if (!DB.offline) DB.offline = []; DB.offline.push(o); }
+    Object.keys(need).forEach(function (p) { DB.trx.push({ id: nid("T"), date: d, type: "nonjual", pid: p, qty: -need[p], ref: "OFF-" + o.id.slice(3), note: "Penjualan offline - " + buyer + " dari " + OF_L[L], pos: 1, off: o.id }); rdOut(L, o.kd, p, need[p], "Penjualan offline"); });
+    ofReset(); SC.msg = { t: "Tersimpan.", c: "ok" }; save(); render(); toast("Penjualan ke " + buyer + (lama ? " diperbarui" : " tersimpan, stok sudah dipotong"));
+  };
+  ACT.ofEdit = function (id) { var o = ofGet(id); if (!o) return; SC.cart = ofItems(id).map(function (t) { return { pid: t.pid, q: -t.qty }; }); OF.edit = id; OF.buyer = o.buyer; OF.date = o.date; OF.dari = o.dari; OF.mp = !!o.mp; OF.note = o.note || ""; render(); window.scrollTo(0, 0); };
+  ACT.ofDel = function (id) {
+    var o = ofGet(id); if (!o) return; if ((o.pes || []).length) { warn("Hapus dulu nomor pesanan marketplace di catatan ini."); return; }
+    ask("Hapus penjualan ke " + o.buyer + " tanggal " + fdate(o.date) + "? Stok sistem dan buku " + OF_L[o.dari] + " dikembalikan.", function () { ofLepas(o); DB.offline = DB.offline.filter(function (x) { return x.id !== id; }); if (OF.edit === id) ofReset(); save(); render(); toast("Penjualan dihapus, stok kembali"); });
+  };
+  function ofTerpotong(no) { // pesanan ini sudah memotong stok dari resi? hasil: [{ plat, date, pid, qty }]
+    var m = {}, add = function (plat, d, pid, q) { var k = plat + "|" + d + "|" + pid; m[k] = cxR((m[k] || 0) + q); };
+    DB.batches.forEach(function (b) { (b.lines || []).forEach(function (l) { if (l[0] !== no) return; var pid = match(b.plat, { name: l[1], sku: "" }) || (pById(l[1]) ? l[1] : null); if (pid) add(b.plat, b.date, pid, l[2]); }); });
+    (DB.ckAdj || []).forEach(function (a) { if (a.no === no) add(a.plat, a.date, a.pid, a.qty); });
+    return Object.keys(m).filter(function (k) { return m[k] > 0; }).map(function (k) { var x = k.split("|"); return { plat: x[0], date: x[1], pid: x[2], qty: m[k] }; });
+  }
+  ACT.ofPes = function (id) {
+    var o = ofGet(id); if (!o) return; var m = ofSisa(o), ps = Object.keys(m).filter(function (p) { return m[p] > 0; }); if (!ps.length) return;
+    rsModal("Isi Nomor Pesanan", o.buyer + " · " + fdate(o.date), '<label>No. pesanan Shopee / TikTok<input id="opn" autocomplete="off" autocapitalize="characters"></label><label>Barang<select id="opp">' + ps.map(function (p) { return '<option value="' + p + '">' + esc(pName(p)) + " (sisa " + fmt(m[p]) + ")</option>"; }).join("") + '</select></label><label>Jumlah (pcs)<input id="opq" type="number" min="0" step="any" inputmode="decimal" value="' + m[ps[0]] + '"></label><p class="hint">Resi pesanan ini nanti tidak memotong stok lagi, karena barangnya sudah keluar.</p>', function () {
+      var no = $("opn").value.trim().replace(/\s+/g, ""), pid = $("opp").value, q = cxR(parseFloat(String($("opq").value).replace(",", ".")) || 0);
+      if (!/^[0-9A-Za-z]{10,}$/.test(no)) { toast("Nomor pesanan belum lengkap", "err"); return false; } if (!(q > 0) || q > m[pid]) { toast("Jumlah harus 1 sampai " + fmt(m[pid]), "err"); return false; }
+      if ((DB.offline || []).some(function (x) { return (x.pes || []).some(function (p) { return p.no === no && (x.id !== id || p.pid === pid); }); })) { toast("Nomor pesanan ini sudah dipakai", "err"); return false; }
+      var pot = ofTerpotong(no), simpan = function () {
+        if (!o.pes) o.pes = []; o.pes.push({ no: no, pid: pid, qty: q }); if (!DB.kecuali.some(function (k) { return k.no === no; })) DB.kecuali.push({ no: no, note: "Order pengganti " + o.buyer + " (penjualan offline)", at: today(), off: id });
+        if (!DB.ckAdj) DB.ckAdj = []; pot.forEach(function (x) { DB.trx.push({ id: nid("T"), date: x.date, type: x.plat, pid: x.pid, qty: x.qty, ref: "COCOK-" + no, note: "Order pengganti penjualan offline" }); DB.ckAdj.push({ plat: x.plat, no: no, date: x.date, pid: x.pid, qty: -x.qty }); });
+        CK.F = null; save(); render(); toast("Pesanan " + no + " dicatat" + (pot.length ? ", stok yang terpotong dua kali dikembalikan" : ""));
+      };
+      if (!pot.length) { simpan(); return; }
+      ask("Resi pesanan ini sudah memotong stok: " + pot.map(function (x) { return pName(x.pid) + " " + fmt(x.qty) + " pcs (" + fdate(x.date) + ")"; }).join(", ") + ". Kembalikan ke stok supaya tidak terpotong dua kali?", simpan);
+    });
+    $("opp").onchange = function () { $("opq").value = m[$("opp").value]; }; $("opn").focus();
+  };
+  ACT.ofPDel = function (v) {
+    var a = v.split("|"), o = ofGet(a[0]); if (!o) return;
+    ask("Hapus nomor pesanan " + a[1] + " dari catatan ini? Resinya akan memotong stok kalau diupload lagi.", function () { o.pes = (o.pes || []).filter(function (p) { return !(p.no === a[1] && p.pid === a[2]); }); if (!o.pes.some(function (p) { return p.no === a[1]; })) DB.kecuali = DB.kecuali.filter(function (k) { return !(k.no === a[1] && k.off === o.id); }); CK.F = null; save(); render(); toast("Nomor pesanan dihapus"); });
+  };
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t.id === "ofp") { var p = t.value; if (!p) return; var x = SC.cart.filter(function (y) { return y.pid === p; })[0]; if (x) x.q++; else SC.cart.push({ pid: p, q: 1, fresh: 1 }); render(); }
+    else if (t.dataset && t.dataset.of) OF[t.dataset.of] = t.value;
+    else if (t.id === "ofm") OF.mp = t.checked;
+    else if (t.id === "offb") { OF.b = t.value; render(); }
+    else if (t.classList && t.classList.contains("of-q")) { var c = SC.cart[+t.dataset.i]; if (c) { c.q = Math.max(0, cxR(parseFloat(String(t.value).replace(",", ".")) || 0)); delete c.fresh; } }
+  });
   var _pk = PAGES.kasir;
-  PAGES.kasir = function () { var h = _pk(); return SC.mode === "chk" ? h : h + rsCard(); };
+  PAGES.kasir = function () { if (SC.mode === "kasir" && !scRO()) return ofPage() + (rsGroups("").some(function (g) { return g[0].pos; }) ? rsCard() : ""); var h = _pk(); return SC.mode === "chk" ? h : h + rsCard(); };
   (function () { var c = document.createElement("style"); c.textContent = ".rs-card{margin-top:16px}.rs-bar{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:6px 0 12px}.rs-bar label{margin:0}.rs-bar .on{outline:2px solid var(--pri,#7c5cff)}.rs-g{border:1px solid rgba(127,127,127,.22);border-radius:12px;padding:10px 12px;margin-bottom:10px}.rs-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rs-h .acts{margin-left:auto}.rs-tag{font-size:.75rem;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(127,127,127,.15)}.rs-tag.grn{color:#16a34a}.rs-tag.blu{color:#2563eb}.rs-tag.pri{color:#7c5cff}.rs-tag.vio{color:#c026d3}.rs-t{width:100%;margin-top:8px;border-collapse:collapse}.rs-t td{padding:6px 4px;border-top:1px solid rgba(127,127,127,.15);vertical-align:middle}.rs-t td.n{text-align:right;width:70px}.rs-t td:last-child{width:84px}.rs-t .rd{color:#dc2626}.rs-t .gr{color:#16a34a}"; document.head.appendChild(c); })();
   /* ================= Navigasi baru: bar atas (laptop) + tab bawah (HP) ================= */
   IC.car = '<path d="m6 9 6 6 6-6"/>';
@@ -3454,7 +3565,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
       (iss.length ? '<div class="hm-iss">' + iss.map(function (x) { return '<button class="hm-pill ' + x[3] + '" data-a="' + x[1] + '" data-v="' + x[2] + '"><i></i>' + x[0] + ic("right", 14) + "</button>"; }).join("") + "</div>" : "") +
       '</div><div class="seg hm-per">' + [["day", "Hari ini"], ["yest", "Kemarin"], ["week", "Minggu"], ["month", "Bulan"], ["year", "Tahun"]].map(function (x) { return '<button class="' + (ST.per === x[0] ? "on" : "") + '" data-a="per" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div></section>";
 
-    var kp = [["Terjual marketplace", fmt(s.mp), "pcs Shopee & TikTok", "cart", "--pri", "mp"], ["Terjual di kasir", fmt(s.pos), fmt(nStruk) + " struk", "scan", "--vio", "kasir"], ["Omzet kasir", "Rp " + fmt(s.omzet), "dari penjualan toko", "trend", "--grn", "lap"], ["Barang masuk", "+" + fmt(s.masuk), "dari supplier" + (s.retur ? " · retur " + fmt(s.retur) : ""), "in", "--blu", "masuk"]];
+    var kp = [["Terjual marketplace", fmt(s.mp), "pcs Shopee & TikTok", "cart", "--pri", "mp"], ["Terjual offline", fmt(s.pos), fmt(nStruk) + " struk", "scan", "--vio", "kasir"], ["Omzet kasir", "Rp " + fmt(s.omzet), "dari penjualan toko", "trend", "--grn", "lap"], ["Barang masuk", "+" + fmt(s.masuk), "dari supplier" + (s.retur ? " · retur " + fmt(s.retur) : ""), "in", "--blu", "masuk"]];
     var kpis = '<section class="hm-kp">' + kp.map(function (x, i) { return '<button class="hm-k" data-a="go" data-v="' + x[5] + '" style="--c:var(' + x[4] + ');--d:' + i * 70 + 'ms"><span class="hm-ki">' + ic(x[3], 18) + '</span><small>' + x[0] + ' <em>' + per + '</em></small><b>' + x[1] + '</b><span class="hm-ks">' + x[2] + "</span></button>"; }).join("") + "</section>";
     var qa = [["kasir", "Kasir & Scan", "Jual dengan scan barcode", "scan", "--pri", "go"], ["masuk", "Stok Masuk", "Catat barang datang", "in", "--grn", "go"], ["olah", "Olah Resi", "Potong stok dari label", "file", "--amb", "go"], ["chk", "Cek Stok", "Scan untuk lihat sisa", "search", "--blu", "hmChk"]];
     var quick = '<section class="hm-qa">' + qa.map(function (x, i) { return '<button class="hm-q" data-a="' + x[5] + '" data-v="' + x[0] + '" style="--c:var(' + x[4] + ');--d:' + i * 60 + 'ms"><span class="hm-qi">' + ic(x[3], 22) + "</span><b>" + x[1] + "</b><small>" + x[2] + "</small>" + (x[0] === "kasir" ? "<kbd>F2</kbd>" : "") + "</button>"; }).join("") + "</section>";
@@ -3466,7 +3577,7 @@ if (!window.HP) addEventListener("load", function () { setTimeout(function () { 
       '<div class="hm-leg">' + seg.map(function (x) { return '<button data-a="fil2" data-v="' + x[3] + '"><i class="' + x[2] + '"></i><span>' + x[0] + "</span><b>" + fmt(x[1]) + "</b><small>" + Math.round(x[1] / np * 100) + "%</small></button>"; }).join("") + "</div></div>";
 
     var fl = [["Masuk", "+" + fmt(s.masuk + s.retur), s.masuk + s.retur, "grn", "in", "masuk", s.retur ? "termasuk " + fmt(s.retur) + " retur" : "dari supplier"],
-      ["Terjual di kasir", fmt(s.pos), s.pos, "pri", "cart", "kasir", nStruk ? nStruk + " transaksi" : "belum ada transaksi"],
+      ["Terjual offline", fmt(s.pos), s.pos, "pri", "cart", "kasir", nStruk ? nStruk + " transaksi" : "belum ada transaksi"],
       ["Terjual marketplace", fmt(s.mp), s.mp, "red", "file", "mp", "Shopee dan TikTok"],
       ["Keluar non-penjualan", fmt(s.non), s.non, "vio", "out", "non", "sample, rusak, internal"]];
     var fmax = Math.max.apply(null, fl.map(function (x) { return x[2]; }).concat([1]));
@@ -4761,7 +4872,7 @@ var GS_SCHEMA = (function () {
 
   /* ================= Akses akun: pemilik mengatur siapa boleh apa ================= */
   // Editor stok: hanya mencatat stok (barang keluar, hitung etalase, barang masuk). Halamannya di AK_HAL, dan tombol di AK_KUNCI tidak bisa dipakai.
-  var AK = { peran: "", email: "", db: null, data: null, err: "", busy: false }, AK_HAL = { fisik: 1, masuk: 1, non: 1, terkini: 1 };
+  var AK = { peran: "", email: "", db: null, data: null, err: "", busy: false }, AK_HAL = { fisik: 1, masuk: 1, non: 1, terkini: 1, kasir: 1 };
   var AK_KUNCI = ["addP", "editP", "editQ", "saveP", "delP", "upX", "impOk", "togPaste", "doPaste", "delAll", "minAuto", "bk", "rs", "gsx", "newp", "holdDel", "holdCut", "holdCutAll", "editB", "ebSave", "delB", "oSend", "saveA", "delA", "rSave", "rReset", "ckAll", "ckOne", "ckIgn", "ckRet", "kcAdd", "kcDel"];
   var AK_L = { penuh: "Editor penuh", stok: "Editor stok" };
   function akStok() { return AK.peran === "stok"; }
@@ -4781,7 +4892,7 @@ var GS_SCHEMA = (function () {
   function akCard() {
     if (AK.peran !== "pemilik") return "";
     var l = akList(), dis = AK.busy ? " disabled" : "";
-    return '<div class="card"><h3>' + ic("user") + 'Akses Akun <span class="pill">' + l.length + '</span></h3><p class="hint" style="margin-bottom:14px"><b>Editor stok</b> hanya untuk mencatat stok: Cek Fisik (barang keluar, hitung etalase, pindah barang), Stok Masuk, Keluar Non-Penjualan, dan melihat Stok Terkini. <b>Editor penuh</b> bisa mengubah semuanya. Akun lain yang login hanya bisa melihat.</p>' +
+    return '<div class="card"><h3>' + ic("user") + 'Akses Akun <span class="pill">' + l.length + '</span></h3><p class="hint" style="margin-bottom:14px"><b>Editor stok</b> hanya untuk mencatat stok: Cek Fisik (barang keluar, hitung etalase, pindah barang), Stok Masuk, Keluar Non-Penjualan, Kasir &amp; Scan, dan melihat Stok Terkini. <b>Editor penuh</b> bisa mengubah semuanya. Akun lain yang login hanya bisa melihat.</p>' +
       '<div class="ak-f"><label>Email Google<input id="akE" type="email" inputmode="email" autocapitalize="none" autocomplete="off" placeholder="nama@gmail.com" data-k="akE" value="' + esc(ST.f.akE || "") + '"></label><label>Peran' + akSel('id="akR" data-k="akR"', ST.f.akR || "stok") + "</label>" + btn("Tambah Akun", "akAdd", null, "grad", "plus", dis) + "</div>" +
       (AK.err ? note(esc(AK.err), "amb", "alert") : !AK.data ? '<p class="hint">Memuat daftar akun…</p>' : l.length ? l.map(function (x) { return '<div class="gr-h"><div class="gr-n"><b>' + esc(x.e) + '</b></div><div class="ak-r">' + akSel('data-ak="' + esc(x.e) + '"', x.r, dis + ' aria-label="Peran ' + esc(x.e) + '"') + "</div>" + btn("", "akDel", esc(x.e), "ghost icon", "trash", dis + ' aria-label="Hapus akses ' + esc(x.e) + '"') + "</div>"; }).join("") : '<p class="hint">Belum ada akun lain yang bisa mengedit.</p>') + "</div>";
   }
@@ -4827,10 +4938,12 @@ var GS_SCHEMA = (function () {
       if (ok(m.pid, m.date)) out.push({ d: m.date, t: rwJam(m.id), pid: m.pid, q: m.qty, a: a, b: b === "x" ? "" : b, ta: RW_L[a], tb: b === "x" ? "Rusak / dibuang" : RW_L[b], n: m.ket || "", del: "reBatal", id: m.id });
     });
     DB.trx.forEach(function (t) {
+      if (t.off && t.type === "nonjual" && !ok(t.pid, t.date)) { var o0 = ofGet(t.off); if (o0 && o0.dari === "g") add(keluar, K(o0.kd, t.pid), -t.qty); }
       if (t.type === "masuk" || t.type === "retur") {
         var b = t.ke || (t.type === "masuk" ? "g" : ""); if (b === "g") add(masuk, K(t.kd || t.date, t.pid), t.kq != null ? t.kq : t.qty);
         if (ok(t.pid, t.date)) out.push({ d: t.date, t: rwJam(t.id), pid: t.pid, q: t.qty, a: "", b: b, ta: t.type === "retur" ? "Retur pembeli" : "Barang masuk", tb: RW_L[b] || "Stok", n: [t.ref, t.note].filter(Boolean).join(" · ") });
       } else if (!ok(t.pid, t.date)) return;
+      else if (t.off) { var of = ofGet(t.off); if (of && of.dari === "g") add(keluar, K(of.kd, t.pid), -t.qty); out.push({ d: t.date, t: rwJam(t.id), pid: t.pid, q: -t.qty, a: of ? of.dari : "", b: "", ta: of ? RW_L[of.dari] : "Stok", tb: "Penjualan offline", s: 1, n: of ? of.buyer + (of.note ? " · " + of.note : "") : t.ref }); }
       else if (t.type === "nonjual" && !/^CS-/.test(t.ref || "")) out.push({ d: t.date, t: rwJam(t.id), pid: t.pid, q: -t.qty, a: "", b: "", ta: "Stok", tb: "Non-penjualan", s: 1, n: [t.ref, t.note].filter(Boolean).join(" · ") });
       else if (t.type === "shopee" || t.type === "tiktok") add(jual, t.date + "|" + t.pid + "|" + t.type, -t.qty);
     });
